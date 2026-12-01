@@ -1,6 +1,6 @@
 import type { Bot, Context } from "grammy";
 import type { Update } from "grammy/types";
-import { postCpuStickers } from "./cpu-stickers.js";
+import { postCpuPlays } from "./cpu-plays.js";
 import { logError } from "./errors.js";
 import { cpuSeat, type GameType, type TableTarget } from "./game.js";
 import type { GameStore } from "./game-store.js";
@@ -127,7 +127,7 @@ async function practiceCallback(
       await ctx.answerCallbackQuery();
     } finally {
       await refreshTable(ctx.api, store, target);
-      if (result.opening) await postCpuStickers(ctx.api, target.chatId, result.opening, stickers);
+      if (result.opening) await postCpuPlays(ctx.api, target.chatId, result.opening, stickers);
     }
   } catch (error) {
     logError("Open CPU practice", error);

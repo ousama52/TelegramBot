@@ -1,16 +1,17 @@
 import type { InlineQueryResult, InlineQueryResultsButton } from "grammy/types";
-import { combinationQuery, openCards, sealCards } from "./combination-picker.js";
+import { spreadSize, spreadUrl } from "./big2-spread.js";
 import type { Game, GameMode, GameType } from "./game.js";
 import { cardKey } from "./games/big2/cards.js";
 import { canPass, legalBig2Plays } from "./games/big2/index.js";
 import { legalDominoMoves, tileKey } from "./games/dominoes/index.js";
 import { encodeMove, newGameId } from "./move.js";
-import { cardLabels, handCounts, inlineNotice, lobbyKeyboard, practiceStartKeyboard, receiptKeyboard, strings } from "./render.js";
+import { combinationTitle, handCounts, inlineNotice, lobbyKeyboard, practiceStartKeyboard, receiptKeyboard, strings } from "./render.js";
 import type { StickerCatalog } from "./stickers.js";
 
 export type InlineAnswer = {
   results: InlineQueryResult[];
   button?: InlineQueryResultsButton;
+  next_offset?: string;
 };
 
 const pendingMessage = { message_text: strings.movePending };
@@ -85,31 +86,27 @@ export function handResults(game: Game, seat: number, stickers: StickerCatalog):
   return game.type === "big2" ? big2Results(game, seat, stickers) : dominoResults(game, seat, stickers);
 }
 
-export function combinationResults(game: Game, seat: number, stickers: StickerCatalog, query: string): InlineAnswer {
+export function combinationResults(game: Game, seat: number, offset: string): InlineAnswer {
   const state = game.state;
   if (state?.type !== "big2") return { results: [] };
-  const selected = query === combinationQuery ? [] : openCards(game, seat, query.slice(combinationQuery.length + 1));
-  if (!selected) return { results: [], button: inlineNotice(strings.combinationExpired) };
-  const hands = legalBig2Plays(state, seat).map(({ cards }) => cards)
-    .filter((cards) => cards.length > 1 && selected.every((card) => cards.includes(card)));
+  const hands = legalBig2Plays(state, seat).filter(({ cards }) => cards.length > 1);
   if (!hands.length) return { results: [], button: inlineNotice(strings.combinationEmpty) };
 
-  const results: InlineQueryResult[] = [];
-  const complete = hands.find((cards) => cards.length === selected.length);
-  if (complete) {
-    const id = encodeMove(game, { type: "big2", move: { kind: "play", cards: complete } });
-    results.push(textMoveSticker(id, stickers.controls.get("play")!));
-  }
-  const remaining = new Set(hands.flat().filter((card) => !selected.includes(card)));
-  for (const card of remaining) {
-    const token = sealCards(game, seat, [...selected, card]);
-    results.push({
-      type: "sticker", id: `pick:${token}`, sticker_file_id: stickers.big2.get(cardKey(card))!,
-      input_message_content: { message_text: strings.combinationPrompt },
-      reply_markup: { inline_keyboard: [[{
-        text: strings.combinationContinue, switch_inline_query_current_chat: `${combinationQuery}:${token}`,
-      }]] },
-    });
-  }
-  return { results, button: selected.length ? inlineNotice(strings.combinationSelection(cardLabels(selected))) : undefined };
+  const version = game.version.toString(36);
+  const page = /^([a-z0-9]+):(\d{1,4})$/.exec(offset);
+  const index = Number(page?.[2]);
+  const start = page?.[1] === version && index < hands.length ? index : 0;
+  const next = start + 50;
+  const results = hands.slice(start, next).map(({ cards, score }): InlineQueryResult => {
+    const id = encodeMove(game, { type: "big2", move: { kind: "play", cards } });
+    const title = combinationTitle(cards, score);
+    const url = spreadUrl(cards);
+    if (!url) return { type: "article", id, title, ...moveSend };
+    const { width, height } = spreadSize(cards.length);
+    return {
+      type: "photo", id: `s:${id}`, title, caption: title, photo_url: url, thumbnail_url: url,
+      photo_width: width, photo_height: height, reply_markup: receiptKeyboard,
+    };
+  });
+  return { results, next_offset: next < hands.length ? `${version}:${next}` : "" };
 }

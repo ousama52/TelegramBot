@@ -1,7 +1,8 @@
 import type { BotCommand, InlineKeyboardMarkup, InlineQueryResultsButton } from "grammy/types";
-import { combinationQuery } from "./combination-picker.js";
+import { combinationQuery } from "./big2-spread.js";
 import { CPU_PLAYER_ID, cpuSeat, MAX_PLAYERS, type Game, type GameMode, type GameState, type GameType, type Player } from "./game.js";
 import { cardKey, type Card } from "./games/big2/cards.js";
+import type { Score } from "./games/big2/hands.js";
 import { ends } from "./games/dominoes/index.js";
 import type { LobbyReply } from "./lobby.js";
 
@@ -47,7 +48,7 @@ export const receiptKeyboard: InlineKeyboardMarkup = {
   inline_keyboard: [[{ text: "Move status", callback_data: "move:receipt" }]],
 };
 const showHandButton = { text: "Show cards", switch_inline_query_current_chat: handQuery };
-const combinationsButton = { text: "Build Big 2 hand", switch_inline_query_current_chat: combinationQuery };
+const combinationsButton = { text: "Playable combinations", switch_inline_query_current_chat: combinationQuery };
 const endGameButton = { text: "End game", callback_data: "lobby:end" };
 const endPracticeButton = { text: "End practice", callback_data: "lobby:end-practice" };
 const handKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[showHandButton]] };
@@ -81,11 +82,7 @@ export const strings = {
   draw: "Draw",
   playHand: "Play hand",
   placementLabel: { left: "← LEFT", right: "RIGHT →" },
-  combinationContinue: "Continue choosing cards",
-  combinationPrompt: "Choose cards for a Big 2 combination.",
   combinationEmpty: "No legal combination is available.",
-  combinationExpired: "This selection expired. Open Build Big 2 hand again.",
-  combinationSelection: (cards: string) => `Selected: ${cards}`,
   showHelp: (username: string) =>
     `Play Big 2 and Dominoes with 2 to 4 players. Type @${username} in a group to start or join.`,
   practiceHelp: "Tap Play CPU to practice Big 2 or Dominoes on your own.",
@@ -149,6 +146,12 @@ export function cardLabels(cards: readonly Card[]): string {
     const [rank, suit] = cardKey(card);
     return (rank === "T" ? "10" : rank) + suits[suit];
   }).join(" ");
+}
+
+export function combinationTitle(cards: readonly Card[], score: Score): string {
+  const fiveCardNames = ["", "Straight", "Flush", "Full house", "Four of a kind", "Straight flush"];
+  const name = score.size === 2 ? "Pair" : score.size === 3 ? "Triple" : fiveCardNames[score.category];
+  return `${name} · ${cardLabels(cards)}`;
 }
 
 function lobbyText(game: Game): string {

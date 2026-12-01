@@ -1,6 +1,6 @@
 import type { Context } from "grammy";
-import { combinationQuery } from "./combination-picker.js";
-import { postCpuStickers } from "./cpu-stickers.js";
+import { combinationQuery } from "./big2-spread.js";
+import { postCpuPlays } from "./cpu-plays.js";
 import { logError } from "./errors.js";
 import { cpuSeat } from "./game.js";
 import type { GameStore } from "./game-store.js";
@@ -8,7 +8,7 @@ import { combinationResults, handResults, newGameResults, type InlineAnswer } fr
 import { decodeMove, decodeNewGame, playMove, type MoveResult } from "./move.js";
 import { cpuQuery, currentStatus, inlineNotice, moveLine, practiceTurn, strings } from "./render.js";
 import type { StickerCatalog } from "./stickers.js";
-import { editInlineNotice, editStickerReceipt, refreshTable } from "./table.js";
+import { editInlineNotice, editMediaReceipt, refreshTable } from "./table.js";
 
 const notice = (message: string): InlineAnswer => ({ results: [], button: inlineNotice(message) });
 
@@ -29,7 +29,7 @@ async function availableResults(
   if (!game.state || seat === -1) return notice(currentStatus(game, query.from.id));
   const text = query.query.trim();
   if (game.type === "big2" && (text === combinationQuery || text.startsWith(`${combinationQuery}:`))) {
-    return combinationResults(game, seat, stickers, text);
+    return combinationResults(game, seat, query.offset);
   }
   return handResults(game, seat, stickers);
 }
@@ -65,8 +65,8 @@ export async function selectedResult(ctx: Context, store: GameStore, stickers: S
     return;
   }
 
-  const sticker = result_id.startsWith("s:");
-  const move = decodeMove(sticker ? result_id.slice(2) : result_id);
+  const media = result_id.startsWith("s:");
+  const move = decodeMove(media ? result_id.slice(2) : result_id);
   if (!move) return;
   let receipt: string;
   let result: MoveResult | undefined;
@@ -79,8 +79,8 @@ export async function selectedResult(ctx: Context, store: GameStore, stickers: S
   }
   const table = refreshTable(ctx.api, store, { id: move.id });
   if (inline_message_id) {
-    await (sticker
-      ? editStickerReceipt(ctx.api, inline_message_id, receipt)
+    await (media
+      ? editMediaReceipt(ctx.api, inline_message_id, receipt)
       : result?.kind === "duplicate" ? Promise.resolve()
       : editInlineNotice(ctx.api, inline_message_id, result?.kind === "played"
         ? moveLine(result.game, result.steps[0]) || receipt : receipt));
@@ -89,7 +89,7 @@ export async function selectedResult(ctx: Context, store: GameStore, stickers: S
   if (result?.kind === "played" && cpuSeat(result.game.players) !== -1 && "chatId" in result.game.target) {
     const { text, keyboard } = practiceTurn(result.game, result.steps);
     try {
-      await postCpuStickers(ctx.api, result.game.target.chatId, result.steps.slice(1), stickers);
+      await postCpuPlays(ctx.api, result.game.target.chatId, result.steps.slice(1), stickers);
       await ctx.api.sendMessage(result.game.target.chatId, text, { reply_markup: keyboard });
     } catch (error) {
       logError("Post CPU turn summary", error);

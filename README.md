@@ -24,7 +24,7 @@ Full rules are in `AGENTS.md`.
 3. The selection posts a lobby message with **Join**, **Start** and **Leave** buttons. The player who opened the lobby is the host and has already joined.
 4. The host presses **Start** once at least 2 players have joined.
 5. The lobby becomes the table, with the current turn, last play or domino chain, hand counts, and a **Show cards** button.
-6. Press **Show cards** to see your whole hand as a sticker grid. Tap a playable card or tile to play it. Tapping an item you cannot play by itself only posts how many cards or tiles each player has. If a tile fits both ends, its two stickers are marked **Left** and **Right**. In Big 2, use **Build Big 2 hand** to select a combination one card at a time, then tap the **Play hand** sticker.
+6. Press **Show cards** to see your whole hand as a sticker grid. Tap a playable card or tile to play it. Tapping an item you cannot play by itself only posts how many cards or tiles each player has. If a tile fits both ends, its two stickers are marked **Left** and **Right**. In Big 2, tap **Playable combinations** to see every legal pair, triple or five-card hand. Tap one spread to play the entire combination.
 7. The table announces the winner or a blocked-game draw.
 
 Type `/` in a group to open Telegram’s command menu. For games opened with `/new`, use `/join` and `/leave` while the lobby is open. The host can use `/start` to start and `/end` or `/terminate` to close the game. Games opened through inline mode use their table buttons because Telegram does not give inline results a group chat ID. In the bot’s private chat, `/leave` lets you leave your current game, including games opened inline. Leaving a group match in progress requires confirmation and ends it for everyone. `/end` and `/terminate` close a game you host or end CPU practice.
@@ -35,7 +35,7 @@ Open the bot in Telegram, send `/start`, tap **Play CPU**, and choose **Big 2 vs
 
 Use **Show cards** to play. The CPU takes its turns automatically using the same rules, choosing the strongest legal Big 2 play or a matching domino with the highest pip total. If it cannot place a tile, it draws or passes as the rules allow. Tap **End practice** to leave early and free your seat for another game.
 
-In private practice, the CPU posts the stickers it plays. The bot follows with a turn summary and a fresh **Show cards** button. In Dominoes the summary shows the chain and both open ends, including the orientation of each placed tile.
+In private practice, the CPU posts single cards and tiles as stickers. Big 2 combinations appear as one image with the cards side by side. The bot follows with a turn summary and a fresh **Show cards** button. In Dominoes the summary shows the chain and both open ends, including the orientation of each placed tile.
 
 ## Tech stack
 
@@ -171,7 +171,8 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 
 ## Known Telegram limits to keep in mind
 
-- Telegram lays out the hand as a sticker grid because the picker contains only cached stickers. Big 2 combinations have a separate picker. In an older game, type `@yourbot combo` if the table predates the **Build Big 2 hand** button.
+- **Show cards** uses Telegram's sticker grid. Big 2 combinations use a separate gallery with up to 50 spreads per page. When following a play, the gallery shows only combinations that beat it with the same number of cards. In an older game, the **Build Big 2 hand** button opens the same gallery.
+- Telegram fetches spread images from the public Vercel domain. In local polling, set `WEBHOOK_URL` to a deployment with the spread endpoint to enable the previews. If no public URL is configured, the combination picker shows labeled text choices.
 - The bot only learns which result was chosen if inline feedback is set to 100%.
 - When it is another player’s turn, hand selections only post counts. In Dominoes, **Draw** appears once per turn while the boneyard has tiles, even if a tile already fits. Open **Show cards** again to play any matching tile or **Pass**. **Draw** and **Pass** are stickers in the picker and post text in chat. The drawn tile stays private. Big 2 has no draw pile.
 - Selecting a sticker posts it in the chat. Other moves post a text receipt. Telegram sends these before notifying the bot, so an expired sticker selection can still appear in the chat with a **Move not applied** button. A database transaction checks the player's seat, turn, game version and rules before the table records the accepted play.

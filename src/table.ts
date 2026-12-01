@@ -23,11 +23,11 @@ export async function editInlineNotice(api: Api, inlineMessageId: string, text: 
   );
 }
 
-export async function editStickerReceipt(api: Api, inlineMessageId: string, status: string): Promise<void> {
+export async function editMediaReceipt(api: Api, inlineMessageId: string, status: string): Promise<void> {
   const keyboard = status === strings.moveAccepted ? noKeyboard : {
     inline_keyboard: [[{ text: strings.moveRejected, callback_data: "move:rejected" }]],
   };
-  await edit("Edit sticker move status", (signal) =>
+  await edit("Edit media move status", (signal) =>
     api.editMessageReplyMarkupInline(inlineMessageId, { reply_markup: keyboard }, signal),
   );
 }

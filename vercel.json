@@ -3,5 +3,9 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "public",
+  "functions": {
+    "api/big2-spread.ts": { "includeFiles": "assets/stickers/cards/**" },
+    "api/webhook.ts": { "includeFiles": "assets/stickers/cards/**" }
+  },
   "regions": ["sin1"]
 }
