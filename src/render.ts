@@ -1,4 +1,4 @@
-import type { InlineKeyboardMarkup, InlineQueryResultsButton } from "grammy/types";
+import type { BotCommand, InlineKeyboardMarkup, InlineQueryResultsButton } from "grammy/types";
 import { CPU_PLAYER_ID, cpuSeat, MAX_PLAYERS, type Game, type GameMode, type GameType, type Player } from "./game.js";
 import { cardKey, type Card } from "./games/big2/cards.js";
 import type { Score } from "./games/big2/hands.js";
@@ -7,8 +7,24 @@ import type { LobbyReply } from "./lobby.js";
 
 export const handQuery = "hand";
 export const cpuQuery = "cpu";
+export const groupCommands: BotCommand[] = [
+  { command: "new", description: "Open a Big 2 or Dominoes lobby" },
+  { command: "join", description: "Join the current lobby" },
+  { command: "start", description: "Start the game as host" },
+  { command: "leave", description: "Leave the lobby before the game starts" },
+  { command: "end", description: "End the current game as host" },
+  { command: "terminate", description: "End the current game as host" },
+];
+export const privateCommands: BotCommand[] = [
+  { command: "start", description: "Open the CPU practice menu" },
+  { command: "end", description: "End CPU practice" },
+  { command: "terminate", description: "End CPU practice" },
+];
 export const groupMenuKeyboard: InlineKeyboardMarkup = {
-  inline_keyboard: [[{ text: "Choose a game", switch_inline_query_current_chat: "" }]],
+  inline_keyboard: [[
+    { text: "New Big 2", callback_data: "group:big2" },
+    { text: "New Dominoes", callback_data: "group:dominoes" },
+  ]],
 };
 export const practiceMenuKeyboard: InlineKeyboardMarkup = {
   inline_keyboard: [[{ text: "Play CPU", callback_data: "practice:menu" }]],
@@ -30,8 +46,10 @@ export const receiptKeyboard: InlineKeyboardMarkup = {
   inline_keyboard: [[{ text: "Move status", callback_data: "move:receipt" }]],
 };
 const showHandButton = { text: "Show cards", switch_inline_query_current_chat: handQuery };
+const endGameButton = { text: "End game", callback_data: "lobby:end" };
 const endPracticeButton = { text: "End practice", callback_data: "lobby:end-practice" };
 const handKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[showHandButton]] };
+const multiplayerKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[showHandButton, endGameButton]] };
 export const resumePracticeKeyboard = handKeyboard;
 const practiceKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[showHandButton, endPracticeButton]] };
 export const practiceStartKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[endPracticeButton]] };
@@ -63,6 +81,10 @@ export const strings = {
   practiceChoose: "Choose a game to play against the CPU.",
   practiceBlocked: "You’re in a group game. Leave its lobby or finish the game before starting CPU practice.",
   practiceResume: "You already have a practice game. Open Show cards to keep playing, or use End practice on its table.",
+  groupChoose: "Choose a game to open a lobby.",
+  groupOccupied: "A game is already open in this group. Use /join to enter its lobby.",
+  groupNoGame: "Use /new to open a lobby. For a game opened inline, use the buttons on its table.",
+  practiceNoGame: "There’s no CPU practice to end. Use /start to open the practice menu.",
   waitingFor: (name: string) => `Not your turn. Waiting for ${name}.`,
   yourTurn: "It’s your turn. Open Show cards on your game table.",
   newGameTitle: (type: GameType, mode: GameMode) => mode === "cpu" ? practiceTitle(type) : `New ${titles[type]}`,
@@ -79,12 +101,13 @@ export const lobbyReplies: Record<LobbyReply, string> = {
   left: "You left the lobby.",
   notJoined: "You aren’t in this lobby.",
   started: "Game started.",
-  hostOnly: "Only the host can start the game.",
+  hostOnly: "Only the host can start or end the game.",
   needPlayers: "At least two players are needed.",
   closed: "This lobby is closed.",
   pending: strings.lobbyPosting,
   practiceEnded: "Practice ended.",
   practiceHostOnly: "Only the player who started this practice can end it.",
+  ended: "Game ended.",
 };
 
 export function inlineNotice(text: string): InlineQueryResultsButton {
@@ -173,7 +196,7 @@ export function table(game: Game): { text: string; keyboard: InlineKeyboardMarku
   const summary = [title, status, ...gameDetails(game), lastAction(game)].filter(Boolean);
   return {
     text: [...summary, "", ...counts].join("\n"),
-    keyboard: game.status === "playing" ? (practice ? practiceKeyboard : handKeyboard) : noKeyboard,
+    keyboard: game.status === "playing" ? (practice ? practiceKeyboard : multiplayerKeyboard) : noKeyboard,
   };
 }
 

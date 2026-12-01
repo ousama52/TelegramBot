@@ -2,10 +2,10 @@ import type { PoolClient } from "@neondatabase/serverless";
 import { abandon, reserveSeat, saveState, type GameStore } from "./game-store.js";
 import { cpuSeat, dealGame, MAX_PLAYERS, MIN_PLAYERS, type Game, type Player, type TableTarget } from "./game.js";
 
-export type LobbyAction = "join" | "leave" | "start" | "end-practice";
+export type LobbyAction = "join" | "leave" | "start" | "end" | "end-practice";
 export type LobbyReply =
   | "joined" | "alreadyJoined" | "busy" | "full" | "left" | "notJoined"
-  | "started" | "hostOnly" | "needPlayers" | "closed" | "pending" | "practiceEnded" | "practiceHostOnly";
+  | "started" | "hostOnly" | "needPlayers" | "closed" | "pending" | "practiceEnded" | "practiceHostOnly" | "ended";
 
 async function join(client: PoolClient, game: Game, player: Player): Promise<LobbyReply> {
   if (game.players.some(({ id }) => id === player.id)) return "alreadyJoined";
@@ -41,6 +41,12 @@ export async function updateLobby(
   if (action === "join") await store.active(player.id);
   return store.locked(target, async (game, client) => {
     if (!game) return "pending";
+    if (action === "end") {
+      if (game.status !== "lobby" && game.status !== "playing") return "closed";
+      if (game.hostId !== player.id) return "hostOnly";
+      await abandon(client, game.id);
+      return cpuSeat(game.players) === -1 ? "ended" : "practiceEnded";
+    }
     if (action === "end-practice") {
       if (game.status !== "playing" || cpuSeat(game.players) === -1) return "closed";
       if (game.hostId !== player.id) return "practiceHostOnly";

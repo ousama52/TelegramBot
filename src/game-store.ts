@@ -76,6 +76,15 @@ export async function saveState(client: PoolClient, gameId: string, state: GameS
 export class GameStore {
   constructor(private readonly db: Database) {}
 
+  async groupTarget(chatId: number): Promise<TableTarget | null> {
+    const result = await this.db.pool.query<{ message_id: number }>(
+      `SELECT message_id FROM games WHERE chat_id = $1 AND status IN ('lobby', 'playing')
+       AND updated_at >= now() - interval '24 hours' ORDER BY created_at DESC LIMIT 1`, [chatId],
+    );
+    const row = result.rows[0];
+    return row ? { chatId, messageId: row.message_id } : null;
+  }
+
   async active(userId: number): Promise<Game | null> {
     const result = await this.db.pool.query<GameRow & { players: PlayerRow[] }>(
       `SELECT ${columns},
@@ -116,9 +125,18 @@ export class GameStore {
     });
   }
 
-  async openGame(type: GameType, mode: GameMode, host: Player, target: TableTarget): Promise<"ready" | "busy"> {
+  async openGame(type: GameType, mode: GameMode, host: Player, target: TableTarget): Promise<"ready" | "busy" | "occupied"> {
     await this.active(host.id);
     return this.db.transaction(async (client) => {
+      if (mode === "multiplayer" && "chatId" in target) {
+        await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [target.chatId]);
+        const existing = await client.query(
+          `SELECT 1 FROM games WHERE chat_id = $1 AND message_id <> $2
+           AND status IN ('lobby', 'playing') AND updated_at >= now() - interval '24 hours'`,
+          [target.chatId, target.messageId],
+        );
+        if (existing.rowCount) return "occupied";
+      }
       const id = randomUUID();
       const result = await client.query(
         `INSERT INTO games (id, type, status, host_user_id, inline_message_id, chat_id, message_id)

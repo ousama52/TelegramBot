@@ -20,12 +20,14 @@ Full rules are in `AGENTS.md`.
 ## How a game looks to players
 
 1. Someone adds the bot to a group.
-2. A player types `@yourbot` or sends `/start` and taps **Choose a game**, then picks **New Big 2** or **New Dominoes**.
+2. A player sends `/new` and picks **New Big 2** or **New Dominoes**. Typing `@yourbot` also offers these choices in inline mode.
 3. The selection posts a lobby message with **Join**, **Start** and **Leave** buttons. The player who opened the lobby is the host and has already joined.
 4. The host presses **Start** once at least 2 players have joined.
 5. The lobby becomes the table, with the current turn, last play or domino chain, hand counts, and a **Show cards** button.
 6. On your turn, press **Show cards** and choose a legal move. Single cards and tiles with one legal placement appear as stickers. Big 2 combinations list their cards, and tiles with two legal placements list the left and right ends.
 7. The table announces the winner or a blocked-game draw.
+
+Type `/` in a group to open Telegram’s command menu. For games opened with `/new`, use `/join` and `/leave` while the lobby is open. The host can use `/start` to start and `/end` or `/terminate` to close the game. Games opened through inline mode use their table buttons because Telegram does not give inline results a group chat ID. In the bot's private chat, `/start` opens the CPU practice menu and `/end` or `/terminate` ends practice.
 
 ### Practice against the CPU
 
@@ -130,6 +132,7 @@ Never commit `.env`. It is listed in `.gitignore`.
 npm ci
 npm run db:migrate         # create tables in Neon
 npm run stickers:upload    # upload missing stickers and record file IDs
+npm run commands:set       # register the Telegram slash menus
 npm run dev                # local long polling (no webhook set)
 ```
 
@@ -157,6 +160,7 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 | `npm run db:migrate` | Create or update database tables |
 | `npm run stickers:build` | Phase 1 source command for generating draft WebP stickers before approval |
 | `npm run stickers:upload` | Create sticker packs and save sticker file_ids |
+| `npm run commands:set` | Register slash commands for groups and private chats |
 | `npm run webhook:set` | Register the production endpoint, secret and update types |
 | `npm run webhook:delete` | Remove the webhook and preserve pending updates |
 | `npm run build` | Type-check and build |

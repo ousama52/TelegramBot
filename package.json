@@ -7,6 +7,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "commands:set": "npm run build --silent && node dist/scripts/set-commands.js",
     "db:migrate": "npm run build --silent && node dist/scripts/migrate.js",
     "dev": "npm run build --silent && node dist/scripts/dev.js",
     "stickers:build": "tsc --target ES2022 --module NodeNext --strict --rootDir scripts --outDir .sticker-build scripts/build-stickers.ts && node .sticker-build/build-stickers.js",

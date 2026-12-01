@@ -3,10 +3,11 @@ import type { Update } from "grammy/types";
 import { logError } from "./errors.js";
 import { cpuSeat, type GameType, type TableTarget } from "./game.js";
 import type { GameStore } from "./game-store.js";
+import { createGroupGame, newGroupGame, runGameCommand } from "./group-commands.js";
 import { answerHand, selectedResult } from "./inline.js";
 import { updateLobby, type LobbyAction } from "./lobby.js";
 import {
-  currentStatus, groupMenuKeyboard, lobbyReplies, practiceChoicesKeyboard, practiceMenuKeyboard,
+  currentStatus, lobbyReplies, practiceChoicesKeyboard, practiceMenuKeyboard,
   resumePracticeKeyboard, strings,
 } from "./render.js";
 import type { StickerCatalog } from "./stickers.js";
@@ -48,7 +49,7 @@ async function lobbyCallback(ctx: Context, store: GameStore, action: LobbyAction
 export function configureBot(bot: Bot, username: string, store: GameStore, stickers: StickerCatalog): void {
   bot.on("inline_query", (ctx) => answerHand(ctx, store, stickers));
   bot.on("chosen_inline_result", (ctx) => selectedResult(ctx, store));
-  bot.callbackQuery(/^lobby:(join|start|leave|end-practice)$/, (ctx) =>
+  bot.callbackQuery(/^lobby:(join|start|leave|end|end-practice)$/, (ctx) =>
     lobbyCallback(ctx, store, ctx.match[1] as LobbyAction),
   );
   bot.callbackQuery("move:receipt", (ctx) => ctx.answerCallbackQuery({ text: strings.movePending }));
@@ -56,14 +57,19 @@ export function configureBot(bot: Bot, username: string, store: GameStore, stick
   bot.callbackQuery(/^practice:(menu|big2|dominoes)$/, (ctx) =>
     practiceCallback(ctx, store, ctx.match[1] as "menu" | GameType),
   );
+  bot.callbackQuery(/^group:(big2|dominoes)$/, (ctx) => createGroupGame(ctx, store, ctx.match[1] as GameType));
+  bot.command("new", newGroupGame);
+  bot.command("join", (ctx) => runGameCommand(ctx, store, "join"));
+  bot.command("leave", (ctx) => runGameCommand(ctx, store, "leave"));
+  bot.command(["end", "terminate"], (ctx) => runGameCommand(ctx, store, "end"));
   bot.command("start", async (ctx) => {
-    if (ctx.chat.type !== "private" || ctx.match !== "status" || !ctx.from) {
-      if (ctx.chat.type === "private") {
-        const help = [strings.showHelp(username), strings.practiceHelp].join("\n\n");
-        await ctx.reply(help, { reply_markup: practiceMenuKeyboard });
-      } else {
-        await ctx.reply(strings.showHelp(username), { reply_markup: groupMenuKeyboard });
-      }
+    if (ctx.chat.type !== "private") {
+      await runGameCommand(ctx, store, "start");
+      return;
+    }
+    if (ctx.match !== "status" || !ctx.from) {
+      const help = [strings.showHelp(username), strings.practiceHelp].join("\n\n");
+      await ctx.reply(help, { reply_markup: practiceMenuKeyboard });
       return;
     }
     let status: string;
