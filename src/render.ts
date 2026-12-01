@@ -232,7 +232,7 @@ export function practiceTurn(game: Game, steps: readonly GameState[]): { text: s
   const actions = steps.map((step) => moveLine(game, step));
   const details = state.type === "dominoes" ? gameDetails(game) : gameDetails(game).slice(1);
   const next = outcomeLine(game) || (state.action?.kind === "draw" && steps.length === 1
-    ? "Your turn continues. Open Show cards for your next move."
+    ? "Open Show cards to play a matching tile or pass."
     : "Your turn.");
   return {
     text: [...actions, "", ...details.filter(Boolean), next].join("\n"),

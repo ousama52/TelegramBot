@@ -52,13 +52,17 @@ function sides(tile: Tile, chain: readonly Tile[], openingTile: string): Side[] 
 
 export function legalDominoMoves(state: DominoState, player: number): DominoMove[] {
   if (state.outcome || state.turn !== player) return [];
-  const placements = [...state.hands[player]].sort((a, b) => total(b) - total(a)).flatMap((tile) =>
+  const moves: DominoMove[] = [...state.hands[player]].sort((a, b) => total(b) - total(a)).flatMap((tile) =>
     sides(tile, state.chain, state.openingTile).map((side): Placement => ({
       kind: "place", key: tileKey(tile), side,
     })),
   );
-  if (placements.length) return placements;
-  return [state.boneyard.length ? { kind: "draw" } : { kind: "pass" }];
+  if (!state.chain.length) return moves;
+
+  const drewThisTurn = state.action?.kind === "draw" && state.action.player === player;
+  if (drewThisTurn || (!state.boneyard.length && !moves.length)) moves.push({ kind: "pass" });
+  else if (state.boneyard.length) moves.push({ kind: "draw" });
+  return moves;
 }
 
 function place(chain: readonly Tile[], tile: Tile, side: Side): readonly Tile[] {
@@ -76,23 +80,23 @@ function blockedWinner(hands: readonly (readonly Tile[])[]): number | null {
 }
 
 export function applyDominoes(state: DominoState, player: number, move: DominoMove): DominoState | null {
-  const legal = legalDominoMoves(state, player).some((choice) => choice.kind === move.kind &&
+  const choices = legalDominoMoves(state, player);
+  const legal = choices.some((choice) => choice.kind === move.kind &&
     (choice.kind !== "place" || (move.kind === "place" && choice.key === move.key && choice.side === move.side)));
   if (!legal) return null;
   const turn = (player + 1) % state.hands.length;
   const hand = state.hands[player];
 
   if (move.kind === "pass") {
-    const consecutivePasses = state.consecutivePasses + 1;
+    const forced = !state.boneyard.length && !choices.some((choice) => choice.kind === "place");
+    const consecutivePasses = forced ? state.consecutivePasses + 1 : 0;
     const outcome = consecutivePasses === state.hands.length ? { winner: blockedWinner(state.hands) } : null;
     return { ...state, turn, consecutivePasses, outcome, action: { kind: "pass", player } };
   }
   if (move.kind === "draw") {
-    const firstMatch = state.boneyard.findIndex((tile) => sides(tile, state.chain, state.openingTile).length);
-    const count = firstMatch === -1 ? state.boneyard.length : firstMatch + 1;
-    const drawn = state.boneyard.slice(0, count);
-    const hands = state.hands.map((other, seat) => seat === player ? [...hand, ...drawn] : other);
-    return { ...state, hands, boneyard: state.boneyard.slice(count), action: { kind: "draw", player, count } };
+    const [tile, ...boneyard] = state.boneyard;
+    const hands = state.hands.map((other, seat) => seat === player ? [...hand, tile] : other);
+    return { ...state, hands, boneyard, consecutivePasses: 0, action: { kind: "draw", player, count: 1 } };
   }
 
   const tile = hand.find((held) => tileKey(held) === move.key);

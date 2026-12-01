@@ -65,7 +65,10 @@ function dominoResults(game: Game, seat: number, stickers: StickerCatalog): Inli
   }
   const results = moves.map((move) => {
     const id = encodeMove(game, { type: "dominoes", move });
-    if (move.kind !== "place") return moveSticker(id, stickers.controls.get(move.kind)!);
+    if (move.kind === "draw") {
+      return { type: "sticker" as const, id, sticker_file_id: stickers.controls.get("draw")!, ...moveSend };
+    }
+    if (move.kind === "pass") return moveSticker(id, stickers.controls.get("pass")!);
     const faces = counts.get(move.key) === 1 || move.side === "first" ? stickers.dominoes : stickers[move.side];
     return moveSticker(id, faces.get(move.key)!);
   });

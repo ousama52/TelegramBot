@@ -173,7 +173,7 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 
 - Telegram lays out the hand as a sticker grid because the picker contains only cached stickers. Big 2 combinations have a separate picker. In an older game, type `@yourbot combo` if the table predates the **Build Big 2 hand** button.
 - The bot only learns which result was chosen if inline feedback is set to 100%.
-- When it is another player’s turn, hand selections only post counts. In Dominoes, **Draw** appears when no tile fits and the boneyard has tiles. After drawing, the picker offers the new playable tile, or **Pass** if the boneyard is empty and nothing fits. Big 2 uses **Pass** and has no draw pile.
+- When it is another player’s turn, hand selections only post counts. In Dominoes, **Draw** appears once per turn while the boneyard has tiles, even if a tile already fits. It posts text in chat and keeps the drawn tile private. Open **Show cards** again to play any matching tile or **Pass**. Big 2 has no draw pile.
 - Selecting a sticker posts it in the chat. Other moves post a text receipt. Telegram sends these before notifying the bot, so an expired sticker selection can still appear in the chat with a **Move not applied** button. A database transaction checks the player's seat, turn, game version and rules before the table records the accepted play.
 - Inline queries and chosen-result updates do not provide the group ID. The bot scopes moves to the player's active game. The original table is updated even if a player opens inline mode in another group.
 
@@ -181,7 +181,7 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 
 - A player can join one game at a time. If a host leaves before starting, the earliest remaining player becomes host. Games expire after 24 hours without activity, checked when someone interacts.
 - Big 2 deals 13 cards each and always deals the 3♦ to a player. Straights run from 3–4–5–6–7 through 10–J–Q–K–A.
-- Dominoes opens with the highest double in a player's hand. If no player has a double, the highest pip total opens, with the higher side breaking ties. **Draw** takes tiles up to the first playable one. If the boneyard runs out first, the player can then pass.
+- Dominoes opens with the highest double in a player's hand. If no player has a double, the highest pip total opens, with the higher side breaking ties. After the opening play, a player may draw one tile from the boneyard, then play or pass. When the boneyard is empty, a player with no match can pass without drawing. A blocked game still requires every player to pass because the boneyard is empty and they have no match.
 
 ## Playing money
 
