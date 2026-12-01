@@ -1,12 +1,6 @@
 # Card & Tile Games Bot for Telegram (Big 2 and Dominoes)
 
-A Telegram bot that lets friends play **Big 2** and **Dominoes** inside a group chat. It works the same way as the Telegram UNO bot `@play_unobot`:
-
-- Type `@yourbot` in a group to start or join a game.
-- Press **Show cards** to open your private hand as a list of stickers.
-- Tap a sticker to play it. Only you see your hand. Everyone sees the table.
-
-It uses Telegram **inline mode** and supports **2 to 4 players** per game.
+A Telegram bot for **Big 2** and **Dominoes** with **2 to 4 players** in a group, or one player against the CPU. Play through Telegram’s inline picker. Each player sees their own hand, and everyone sees the shared table.
 
 ## Games
 
@@ -15,7 +9,7 @@ It uses Telegram **inline mode** and supports **2 to 4 players** per game.
 | Big 2 | 2-4 | Shed all your cards first. Beat the last play with the same type of hand. |
 | Dominoes | 2-4 | Double-six set. Match the ends of the chain and empty your hand first. |
 
-Full rules are in `AGENTS.md`.
+See the [Big 2 rules](#big-2-rules) and [Dominoes rules](#dominoes-rules) for the full game specifications.
 
 ## How a game looks to players
 
@@ -39,10 +33,10 @@ In private practice, the CPU posts single cards and tiles as stickers. Big 2 com
 
 ## Tech stack
 
-- Node.js 20+ with TypeScript
+- Node.js 20+ with TypeScript in strict mode
 - [grammY](https://grammy.dev) (Telegram bot framework)
 - Neon (serverless Postgres) for game state
-- Vercel for the production webhook
+- Vercel for the production webhook and Big 2 spread images
 - `sharp` for any image processing
 
 ## Project structure
@@ -50,21 +44,24 @@ In private practice, the CPU posts single cards and tiles as stickers. Big 2 com
 ```
 .
 ├── README.md
-├── AGENTS.md                 # Instructions for the coding agent
 ├── .env.example
 ├── package.json
 ├── vercel.json                # production build and function region
 ├── api/
-│   └── webhook.ts            # authenticated Telegram updates on Vercel
+│   ├── webhook.ts            # authenticated Telegram updates on Vercel
+│   └── big2-spread.ts        # renders side-by-side card combinations for Telegram
 ├── db/
-│   └── schema.sql            # games, players, active seats and sticker IDs
+│   └── schema.sql            # games, players, active seats, move receipts and sticker IDs
 ├── src/
 │   ├── bot.ts                # grammY bot setup and handlers
 │   ├── games/
 │   │   ├── big2/             # Big 2 rules, hand evaluation, legal plays
 │   │   └── dominoes/         # Dominoes rules, legal plays
 │   ├── lobby.ts              # create, join, start, leave
+│   ├── group-commands.ts     # slash commands and group lobby creation
 │   ├── inline.ts             # inline_query and chosen_inline_result handling
+│   ├── inline-results.ts     # hand, action and combination picker results
+│   ├── move.ts               # move IDs and transactional validation
 │   ├── render.ts             # table and lobby message text
 │   ├── db.ts                 # Neon connection and transactions
 │   ├── game-store.ts         # game records, row locks and active seats
@@ -74,11 +71,13 @@ In private practice, the CPU posts single cards and tiles as stickers. Big 2 com
 │   ├── delete-webhook.ts     # switch the bot back to polling
 │   ├── migrate.ts            # applies the database schema in Neon
 │   ├── set-webhook.ts        # register the deployed endpoint with Telegram
-│   ├── upload-stickers.ts    # one-time: create sticker packs, save file_ids
+│   ├── set-commands.ts       # register Telegram command menus
+│   ├── upload-stickers.ts    # sync face sticker packs and save file IDs
+│   ├── upload-picker-stickers.ts # create separate action and direction packs
 │   └── dev.ts                # local long-polling runner
 └── assets/
     ├── art/                  # AI-generated base artwork (blank card face, blank domino tile)
-    ├── sticker-contact-sheet.png  # Phase 1 preview of all 80 stickers
+    ├── sticker-contact-sheet.png  # preview of all 80 face stickers
     └── stickers/
         ├── cards/            # 52 card faces (512 px WebP, transparent)
         └── dominoes/         # 28 domino faces (512 px WebP, transparent)
@@ -86,7 +85,7 @@ In private practice, the CPU posts single cards and tiles as stickers. Big 2 com
 
 ## Sticker files
 
-The stickers are created first, before any bot code, and live in `assets/stickers/`. The base artwork (a blank card face and a blank domino tile) is generated with an AI image tool and saved in `assets/art/`. A script (`npm run stickers:build`) then draws the exact ranks, suits and domino dots on top with code, so no card or tile is ever wrong, and exports the final files. Do not rename the files once they are approved.
+The 52 approved card faces and 28 domino faces live in `assets/stickers/`. Keep their names and contents intact. Display additional controls and direction markers with separate picker assets. The face sets contain no card or tile backs.
 
 - Size: 512 px on the longest side, transparent background, WebP (or PNG), under 512 KB each. Check the current Telegram sticker limits in the Bot API docs.
 - Cards: `{rank}{suit}.webp`
@@ -100,7 +99,11 @@ The card faces display `10` for rank `T`. Domino tiles show the lower pip count 
 
 ### Sticker artwork
 
-The [contact sheet](assets/sticker-contact-sheet.png) shows all 52 cards and 28 dominoes. The approved WebP files can be uploaded as-is. The blank base art and [bot avatar](assets/art/avatar.png) are in `assets/art/`.
+The [contact sheet](assets/sticker-contact-sheet.png) shows all 80 approved faces. The source artwork is `assets/art/card-face.png` (a blank bordered card) and `assets/art/domino-face.png` (a blank horizontal tile with a center divider). The [bot avatar](assets/art/avatar.png) is in the same directory.
+
+If a replacement art set is explicitly requested, generate only the blank bases with the built-in image tool in the same deep blue and gold style. Run the build script on draft artwork to draw ranks, red hearts and diamonds, black clubs and spades, and exact domino pips. It adds transparent rounded corners and exports portrait cards and landscape tiles. Review a contact sheet for completeness, accuracy and readability, and get owner approval before replacing any approved faces.
+
+`npm run stickers:upload` creates or updates the two face packs. Pack names end in `_by_<bot username>`, and each sticker has an emoji. The script reads the packs back, records Telegram file IDs by face key, and adds missing faces on repeat runs. `npm run stickers:picker` creates the separate action and placement packs, which the bot loads by name. Keep their sticker order intact. Consult the Telegram Bot API when changing pack formats or upload behavior.
 
 ## Setup
 
@@ -139,7 +142,7 @@ npm run commands:set       # register the Telegram slash menus
 npm run dev                # local long polling (no webhook set)
 ```
 
-The bot verifies its username against Telegram and expects both sticker packs before polling. The upload command can be run again to add missing stickers or refresh file IDs. To return to polling from a production deployment, run `npm run webhook:delete` before `npm run dev`. This preserves pending updates.
+The bot verifies its username against Telegram and expects both face packs and the picker packs before polling. To return to polling from a production deployment, run `npm run webhook:delete` before `npm run dev`. This preserves pending updates.
 
 Use **two Telegram accounts** in a group. Start each game through inline mode, join with the second account, and play to a winner or a Dominoes draw. Check that a non-host cannot start, the waiting player sees a status message, and an old move selection leaves the table state unchanged.
 
@@ -161,7 +164,7 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 |---|---|
 | `npm run dev` | Run locally with long polling |
 | `npm run db:migrate` | Create or update database tables |
-| `npm run stickers:build` | Phase 1 source command for generating draft WebP stickers before approval |
+| `npm run stickers:build` | Render draft WebP faces from the blank bases |
 | `npm run stickers:upload` | Create sticker packs and save sticker file_ids |
 | `npm run stickers:picker` | Create the separate sticker packs used for picker controls and placement |
 | `npm run commands:set` | Register slash commands for groups and private chats |
@@ -169,21 +172,68 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 | `npm run webhook:delete` | Remove the webhook and preserve pending updates |
 | `npm run build` | Type-check and build |
 
-## Known Telegram limits to keep in mind
+## Telegram and game state specification
 
 - **Show cards** uses Telegram's sticker grid. Big 2 shows up to 50 spreads per page for the selected size. When following a play, only combinations of the same size can beat it. An older table’s **Playable combinations** or **Build Big 2 hand** button opens the size menu.
 - Telegram fetches spread images from the public Vercel domain. In local polling, set `WEBHOOK_URL` to a deployment with the spread endpoint to enable the previews. If no public URL is configured, the combination picker shows labeled text choices.
-- The bot only learns which result was chosen if inline feedback is set to 100%.
+- Inline queries and chosen-result updates use the Telegram user ID to identify the player’s active game. Answers use `is_personal: true` and `cache_time: 0`. The inline picker offers new game results to players without an active game.
 - When it is another player’s turn, hand selections only post counts. In Dominoes, **Draw** appears once per turn while the boneyard has tiles, even if a tile already fits. Open **Show cards** again to play any matching tile or **Pass**. **Draw** and **Pass** are stickers in the picker and post text in chat. The drawn tile stays private. Big 2 has no draw pile.
-- Selecting a sticker posts it in the chat. Other moves post a text receipt. Telegram sends these before notifying the bot, so an expired sticker selection can still appear in the chat with a **Move not applied** button. A database transaction checks the player's seat, turn, game version and rules before the table records the accepted play.
+- Selected cards, tiles and combinations can appear in chat before Telegram notifies the bot. An expired selection can still appear with a **Move not applied** button. The database and shared table reflect only accepted moves.
 - Inline queries and chosen-result updates do not provide the group ID. The bot scopes moves to the player's active game. The original table is updated even if a player opens inline mode in another group.
 
-## Rules and lobby defaults
+The bot uses one shared table per game. It edits the table after moves and lobby changes to show the turn, public plays, hand counts and outcome. **Show cards** opens an inline query in the current chat. For inline lobbies, the creation result includes an inline keyboard so Telegram returns an `inline_message_id` to store and edit. Tables posted directly by the bot use their `chat_id` and `message_id`.
 
-- A player can join one game at a time. If a host leaves before starting, the earliest remaining player becomes host. Games expire after 24 hours without activity, checked when someone interacts.
-- Big 2 deals 13 cards each and always deals the 3♦ to a player. Straights run from 3–4–5–6–7 through 10–J–Q–K–A.
-- Dominoes opens with the highest double in a player's hand. If no player has a double, the highest pip total opens, with the higher side breaking ties. After the opening play, a player may draw one tile from the boneyard, then play or pass. When the boneyard is empty, a player with no match can pass without drawing. A blocked game still requires every player to pass because the boneyard is empty and they have no match.
+Moves carry the game ID, game version and action in a compact result ID. A transaction loads the game under `SELECT … FOR UPDATE`, then checks the player’s seat, turn, game version and the engine’s rules. Stale or invalid moves leave the game state unchanged. Chosen-result replay is recognized by game version, user and inline message.
 
-## Playing money
+Telegram must have inline mode and group joining enabled, with inline feedback at 100%. Both webhook and polling subscribe to `message`, `callback_query`, `inline_query` and `chosen_inline_result`. The production webhook verifies Telegram’s secret token header before processing updates.
 
-This bot uses no real money or payments. Keep it that way.
+### Data model
+
+| Table | Contents |
+|---|---|
+| `games` | Game type, host, game state in JSONB, version, table target, timestamps and status (`lobby`, `playing`, `finished` or `abandoned`) |
+| `game_players` | Player IDs, display names and seat order |
+| `user_active_game` | One active game per Telegram user |
+| `accepted_inline_moves` | Accepted inline move receipts for duplicate delivery handling |
+| `stickers` | Telegram file ID and stable file identity by set and face key |
+
+Keep private hands in game state. The public table exposes hand counts and accepted plays. A player can belong to one active game at a time. Only the host can use the start and end controls. Any participant can confirm a forfeit from the bot’s private chat, which closes a group match in progress. If a host leaves before the game starts, the earliest remaining player becomes host. Games expire after 24 hours without activity and are marked abandoned when someone next interacts with them.
+
+## Big 2 rules
+
+Use a standard 52-card deck with no jokers. Deal 13 cards to each player, leave the remainder unused, and ensure the 3♦ is dealt even with two or three players. The player with 3♦ opens, and the opening play must include it.
+
+- Rank order from low to high is **3 4 5 6 7 8 9 10 J Q K A 2**.
+- Suit order from low to high is **diamonds, clubs, hearts, spades**.
+- A single compares by rank, then suit. A pair must share a rank and compares by rank, then its higher suit. A triple must share a rank and compares by rank.
+- Five-card hands compare by category first, from weakest to strongest as shown below. Four cards by themselves are not a legal play.
+
+| Five-card category | Cards | Tie-break within category |
+|---|---|---|
+| Straight | Five consecutive ranks, from 3–4–5–6–7 through 10–J–Q–K–A, with no wrapping and no 2 | Highest card, then suit |
+| Flush | Five cards of one suit | Highest card, then suit |
+| Full house | A triple and a pair | Rank of the triple |
+| Four of a kind | Four cards of the same rank and one other card | Rank of the four |
+| Straight flush | A straight in one suit | Highest card, then suit |
+
+Follow the last play with a stronger hand of the same size. Any higher five-card category beats a lower one. Players may pass when following a play and sit out until everyone else has passed or the game ends. When everyone other than the last player to play has passed, that player leads a new round with any legal hand. The lead cannot pass. The first player to empty their hand wins.
+
+Straight and flush tie-breaks live together in `src/games/big2/cards.ts`.
+
+## Dominoes rules
+
+Use all 28 double-six tiles, from 0–0 through 6–6. Deal seven tiles to each player. This leaves 14 tiles in the boneyard for two players, seven for three players and none for four players.
+
+1. The highest dealt double opens. If no player has a double, the largest dealt pip total opens, with the larger side breaking ties. Place the opening tile in the middle.
+2. On later turns, match the pip count on one of the two open ends. Doubles follow the same placement rules as other tiles. If a tile can go on both ends, choose the left or right sticker.
+3. After the opening play, you can draw one tile per turn while the boneyard has tiles, even if you already have a match. After drawing, either play a matching tile from your hand or pass. With an empty boneyard and no match, you can pass without drawing.
+4. The first player to play their last tile wins. A blocked game ends after every player is forced to pass in succession with an empty boneyard and no match. Lowest remaining pip total wins, with a tie for lowest declared a draw. A voluntary pass does not count toward a blocked game.
+
+The table shows the oriented chain (for example, `[6|4][4|4][4|1]`), the pip count at each open end, and the number of tiles in the boneyard.
+
+## Development and acceptance
+
+- Keep game engines pure and separate from Telegram and Postgres. Write small TypeScript modules and keep player-facing text in `src/render.ts` for translation. Log errors without leaking credentials and return an appropriate Telegram or webhook response.
+- Use the existing stack and stick to requested features. Document any rule choices in this README. Keep real money, payments and gambling out of the bot.
+- Keep tokens and connection strings in ignored local environment files or production environment variables. Keep `.env.example` free of real values.
+- Verify by playing the bot manually. Do not add automated tests or a test framework. Complete a full two-player game of each type in a Telegram group and verify games with three and four players. Check lobby controls, private hands, rejected stale moves, valid combinations, draw and pass, and winner announcements. Confirm both local polling and the Vercel webhook work.
