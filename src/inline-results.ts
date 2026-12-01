@@ -20,6 +20,10 @@ function moveSticker(id: string, fileId: string): InlineQueryResult {
   return { type: "sticker", id: `s:${id}`, sticker_file_id: fileId, reply_markup: receiptKeyboard };
 }
 
+function textMoveSticker(id: string, fileId: string): InlineQueryResult {
+  return { type: "sticker", id, sticker_file_id: fileId, ...moveSend };
+}
+
 function statusSticker(key: string, fileId: string, status: string): InlineQueryResult {
   return { type: "sticker", id: `status:${key}`, sticker_file_id: fileId,
     input_message_content: { message_text: status } };
@@ -50,7 +54,7 @@ function big2Results(game: Game, seat: number, stickers: StickerCatalog): Inline
       : statusSticker(key, fileId, status);
   });
   if (canPass(state, seat)) {
-    results.unshift(moveSticker(encodeMove(game, { type: "big2", move: { kind: "pass" } }), stickers.controls.get("pass")!));
+    results.unshift(textMoveSticker(encodeMove(game, { type: "big2", move: { kind: "pass" } }), stickers.controls.get("pass")!));
   }
   return { results };
 }
@@ -65,10 +69,7 @@ function dominoResults(game: Game, seat: number, stickers: StickerCatalog): Inli
   }
   const results = moves.map((move) => {
     const id = encodeMove(game, { type: "dominoes", move });
-    if (move.kind === "draw") {
-      return { type: "sticker" as const, id, sticker_file_id: stickers.controls.get("draw")!, ...moveSend };
-    }
-    if (move.kind === "pass") return moveSticker(id, stickers.controls.get("pass")!);
+    if (move.kind !== "place") return textMoveSticker(id, stickers.controls.get(move.kind)!);
     const faces = counts.get(move.key) === 1 || move.side === "first" ? stickers.dominoes : stickers[move.side];
     return moveSticker(id, faces.get(move.key)!);
   });
@@ -97,7 +98,7 @@ export function combinationResults(game: Game, seat: number, stickers: StickerCa
   const complete = hands.find((cards) => cards.length === selected.length);
   if (complete) {
     const id = encodeMove(game, { type: "big2", move: { kind: "play", cards: complete } });
-    results.push({ type: "sticker", id, sticker_file_id: stickers.controls.get("play")!, ...moveSend });
+    results.push(textMoveSticker(id, stickers.controls.get("play")!));
   }
   const remaining = new Set(hands.flat().filter((card) => !selected.includes(card)));
   for (const card of remaining) {

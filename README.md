@@ -173,7 +173,7 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 
 - Telegram lays out the hand as a sticker grid because the picker contains only cached stickers. Big 2 combinations have a separate picker. In an older game, type `@yourbot combo` if the table predates the **Build Big 2 hand** button.
 - The bot only learns which result was chosen if inline feedback is set to 100%.
-- When it is another player’s turn, hand selections only post counts. In Dominoes, **Draw** appears once per turn while the boneyard has tiles, even if a tile already fits. It posts text in chat and keeps the drawn tile private. Open **Show cards** again to play any matching tile or **Pass**. Big 2 has no draw pile.
+- When it is another player’s turn, hand selections only post counts. In Dominoes, **Draw** appears once per turn while the boneyard has tiles, even if a tile already fits. Open **Show cards** again to play any matching tile or **Pass**. **Draw** and **Pass** are stickers in the picker and post text in chat. The drawn tile stays private. Big 2 has no draw pile.
 - Selecting a sticker posts it in the chat. Other moves post a text receipt. Telegram sends these before notifying the bot, so an expired sticker selection can still appear in the chat with a **Move not applied** button. A database transaction checks the player's seat, turn, game version and rules before the table records the accepted play.
 - Inline queries and chosen-result updates do not provide the group ID. The bot scopes moves to the player's active game. The original table is updated even if a player opens inline mode in another group.
 
