@@ -20,6 +20,7 @@ type GameRow = {
 };
 const columns = "g.*, (g.updated_at < now() - interval '24 hours') AS expired";
 const playersQuery = "SELECT user_id::text AS user_id, display_name, seat FROM game_players WHERE game_id = ";
+type OpenGameResult = { kind: "ready"; opening?: GameState[] } | { kind: "busy" | "occupied" };
 
 function snapshot(row: GameRow, players: PlayerRow[]): Game {
   const target: TableTarget = row.inline_message_id
@@ -125,7 +126,7 @@ export class GameStore {
     });
   }
 
-  async openGame(type: GameType, mode: GameMode, host: Player, target: TableTarget): Promise<"ready" | "busy" | "occupied"> {
+  async openGame(type: GameType, mode: GameMode, host: Player, target: TableTarget): Promise<OpenGameResult> {
     await this.active(host.id);
     return this.db.transaction(async (client) => {
       if (mode === "multiplayer" && "chatId" in target) {
@@ -135,7 +136,7 @@ export class GameStore {
            AND status IN ('lobby', 'playing') AND updated_at >= now() - interval '24 hours'`,
           [target.chatId, target.messageId],
         );
-        if (existing.rowCount) return "occupied";
+        if (existing.rowCount) return { kind: "occupied" };
       }
       const id = randomUUID();
       const result = await client.query(
@@ -144,17 +145,19 @@ export class GameStore {
         [id, type, host.id, "inlineMessageId" in target ? target.inlineMessageId : null,
           "chatId" in target ? target.chatId : null, "messageId" in target ? target.messageId : null],
       );
-      if (!result.rowCount) return "ready";
+      if (!result.rowCount) return { kind: "ready" };
       if (!await reserveSeat(client, id, host, 0)) {
         await abandon(client, id);
-        return "busy";
+        return { kind: "busy" };
       }
       if (mode === "cpu") {
         const seat = 1;
         await insertPlayer(client, id, { id: CPU_PLAYER_ID, name: "" }, seat);
-        await saveState(client, id, resolveCpuTurn(dealGame(type, 2), seat).state);
+        const { state, steps } = resolveCpuTurn(dealGame(type, 2), seat);
+        await saveState(client, id, state);
+        return { kind: "ready", opening: steps };
       }
-      return "ready";
+      return { kind: "ready" };
     });
   }
 }

@@ -23,8 +23,8 @@ export async function createGroupGame(ctx: Context, store: GameStore, type: Game
   const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
   try {
     const result = await store.openGame(type, "multiplayer", { id: user.id, name }, target);
-    if (result !== "ready") {
-      await ctx.answerCallbackQuery({ text: result === "occupied" ? strings.groupOccupied : strings.lobbyBusy });
+    if (result.kind !== "ready") {
+      await ctx.answerCallbackQuery({ text: result.kind === "occupied" ? strings.groupOccupied : strings.lobbyBusy });
       return;
     }
     await ctx.answerCallbackQuery();

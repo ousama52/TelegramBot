@@ -24,7 +24,7 @@ Full rules are in `AGENTS.md`.
 3. The selection posts a lobby message with **Join**, **Start** and **Leave** buttons. The player who opened the lobby is the host and has already joined.
 4. The host presses **Start** once at least 2 players have joined.
 5. The lobby becomes the table, with the current turn, last play or domino chain, hand counts, and a **Show cards** button.
-6. On your turn, press **Show cards** and choose a legal move. Single cards and tiles with one legal placement appear as stickers. Big 2 combinations list their cards, and tiles with two legal placements list the left and right ends.
+6. Press **Show cards** to see your whole hand. Tap a playable card or tile to play it. Tapping an item you cannot play by itself only posts how many cards or tiles each player has. Big 2 combinations list their cards, and tiles with two legal placements list the left and right ends.
 7. The table announces the winner or a blocked-game draw.
 
 Type `/` in a group to open Telegram’s command menu. For games opened with `/new`, use `/join` and `/leave` while the lobby is open. The host can use `/start` to start and `/end` or `/terminate` to close the game. Games opened through inline mode use their table buttons because Telegram does not give inline results a group chat ID. In the bot’s private chat, `/leave` lets you leave your current game, including games opened inline. Leaving a group match in progress requires confirmation and ends it for everyone. `/end` and `/terminate` close a game you host or end CPU practice.
@@ -35,7 +35,7 @@ Open the bot in Telegram, send `/start`, tap **Play CPU**, and choose **Big 2 vs
 
 Use **Show cards** to play. The CPU takes its turns automatically using the same rules, choosing the strongest legal Big 2 play or a matching domino with the highest pip total. If it cannot place a tile, it draws or passes as the rules allow. Tap **End practice** to leave early and free your seat for another game.
 
-In private practice, the bot posts a turn summary below your move with the CPU’s actions and a fresh **Show cards** button. In Dominoes it shows the chain and both open ends, including the orientation of each placed tile.
+In private practice, the CPU posts the stickers it plays. The bot follows with a turn summary and a fresh **Show cards** button. In Dominoes the summary shows the chain and both open ends, including the orientation of each placed tile.
 
 ## Tech stack
 
@@ -169,9 +169,9 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 
 ## Known Telegram limits to keep in mind
 
-- An inline answer holds at most 50 results per page. Big 2 lists larger hands first when leading and stronger hands first within a size.
+- An inline answer holds at most 50 results per page. Big 2 shows the whole hand on the first page and lists larger combinations first when leading.
 - The bot only learns which result was chosen if inline feedback is set to 100%.
-- Telegram cached-sticker results have no title field. The bot uses labeled articles for full Big 2 hands and for tiles with two legal placements. When it is another player's turn, it shows an informational button above an empty result list.
+- Telegram cached-sticker results have no title field. The bot uses labeled articles for Big 2 combinations and for tiles with two legal placements. When it is another player’s turn, hand selections only post counts.
 - Selecting a sticker posts it in the chat. Other moves post a text receipt. Telegram sends these before notifying the bot, so an expired sticker selection can still appear in the chat with a **Move not applied** button. A database transaction checks the player's seat, turn, game version and rules before the table records the accepted play.
 - Inline queries and chosen-result updates do not provide the group ID. The bot scopes moves to the player's active game. The original table is updated even if a player opens inline mode in another group.
 

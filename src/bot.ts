@@ -1,5 +1,6 @@
 import type { Bot, Context } from "grammy";
 import type { Update } from "grammy/types";
+import { postCpuStickers } from "./cpu-stickers.js";
 import { logError } from "./errors.js";
 import { cpuSeat, type GameType, type TableTarget } from "./game.js";
 import type { GameStore } from "./game-store.js";
@@ -48,14 +49,14 @@ async function lobbyCallback(ctx: Context, store: GameStore, action: LobbyAction
 
 export function configureBot(bot: Bot, username: string, store: GameStore, stickers: StickerCatalog): void {
   bot.on("inline_query", (ctx) => answerHand(ctx, store, stickers));
-  bot.on("chosen_inline_result", (ctx) => selectedResult(ctx, store));
+  bot.on("chosen_inline_result", (ctx) => selectedResult(ctx, store, stickers));
   bot.callbackQuery(/^lobby:(join|start|leave|end|end-practice)$/, (ctx) =>
     lobbyCallback(ctx, store, ctx.match[1] as LobbyAction),
   );
   bot.callbackQuery("move:receipt", (ctx) => ctx.answerCallbackQuery({ text: strings.movePending }));
   bot.callbackQuery("move:rejected", (ctx) => ctx.answerCallbackQuery({ text: strings.moveStale }));
   bot.callbackQuery(/^practice:(menu|big2|dominoes)$/, (ctx) =>
-    practiceCallback(ctx, store, ctx.match[1] as "menu" | GameType),
+    practiceCallback(ctx, store, stickers, ctx.match[1] as "menu" | GameType),
   );
   bot.callbackQuery(/^group:(big2|dominoes)$/, (ctx) => createGroupGame(ctx, store, ctx.match[1] as GameType));
   bot.callbackQuery(/^exit:(leave|forfeit):([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/, (ctx) =>
@@ -87,7 +88,9 @@ export function configureBot(bot: Bot, username: string, store: GameStore, stick
   bot.catch(({ error, ctx }) => logError(`Telegram update ${ctx.update.update_id}`, error));
 }
 
-async function practiceCallback(ctx: Context, store: GameStore, choice: "menu" | GameType): Promise<void> {
+async function practiceCallback(
+  ctx: Context, store: GameStore, stickers: StickerCatalog, choice: "menu" | GameType,
+): Promise<void> {
   const message = ctx.callbackQuery?.message;
   const user = ctx.from;
   if (!message || message.chat.type !== "private" || !user) {
@@ -114,7 +117,7 @@ async function practiceCallback(ctx: Context, store: GameStore, choice: "menu" |
     const target = { chatId: message.chat.id, messageId: message.message_id };
     const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
     const result = await store.openGame(choice, "cpu", { id: user.id, name }, target);
-    if (result === "busy") {
+    if (result.kind !== "ready") {
       const active = await store.active(user.id);
       const text = active && cpuSeat(active.players) !== -1 ? strings.practiceResume : strings.practiceBlocked;
       await ctx.answerCallbackQuery({ text, show_alert: true });
@@ -124,6 +127,7 @@ async function practiceCallback(ctx: Context, store: GameStore, choice: "menu" |
       await ctx.answerCallbackQuery();
     } finally {
       await refreshTable(ctx.api, store, target);
+      if (result.opening) await postCpuStickers(ctx.api, target.chatId, result.opening, stickers);
     }
   } catch (error) {
     logError("Open CPU practice", error);

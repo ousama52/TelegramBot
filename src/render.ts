@@ -209,16 +209,19 @@ export function table(game: Game): { text: string; keyboard: InlineKeyboardMarku
   }
   const state = game.state;
   if (!state) throw new Error("A started game must have state.");
-  const counts = state.hands.map((hand, seat) => {
-    const unit = state.type === "big2" ? (hand.length === 1 ? "card" : "cards") : (hand.length === 1 ? "tile" : "tiles");
-    return `${playerAt(game, seat)}: ${hand.length} ${unit}`;
-  });
   const status = outcomeLine(game) || `Turn: ${playerAt(game, state.turn)}`;
   const summary = [title, status, ...gameDetails(game), state.type === "dominoes" || state.action?.kind === "pass" ? moveLine(game) : ""].filter(Boolean);
   return {
-    text: [...summary, "", ...counts].join("\n"),
+    text: [...summary, "", handCounts(game)].join("\n"),
     keyboard: game.status === "playing" ? (practice ? practiceKeyboard : multiplayerKeyboard) : noKeyboard,
   };
+}
+
+export function handCounts(game: Game): string {
+  const unit = game.type === "big2" ? "card" : "tile";
+  return game.state!.hands.map(({ length }, seat) =>
+    `${playerAt(game, seat)}: ${length} ${unit}${length === 1 ? "" : "s"}`,
+  ).join("\n");
 }
 
 export function practiceTurn(game: Game, steps: readonly GameState[]): { text: string; keyboard: InlineKeyboardMarkup } {
