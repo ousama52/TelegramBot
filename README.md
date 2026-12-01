@@ -27,7 +27,7 @@ Full rules are in `AGENTS.md`.
 6. On your turn, press **Show cards** and choose a legal move. Single cards and tiles with one legal placement appear as stickers. Big 2 combinations list their cards, and tiles with two legal placements list the left and right ends.
 7. The table announces the winner or a blocked-game draw.
 
-Type `/` in a group to open Telegram’s command menu. For games opened with `/new`, use `/join` and `/leave` while the lobby is open. The host can use `/start` to start and `/end` or `/terminate` to close the game. Games opened through inline mode use their table buttons because Telegram does not give inline results a group chat ID. In the bot's private chat, `/start` opens the CPU practice menu and `/end` or `/terminate` ends practice.
+Type `/` in a group to open Telegram’s command menu. For games opened with `/new`, use `/join` and `/leave` while the lobby is open. The host can use `/start` to start and `/end` or `/terminate` to close the game. Games opened through inline mode use their table buttons because Telegram does not give inline results a group chat ID. In the bot’s private chat, `/leave` lets you leave your current game, including games opened inline. Leaving a group match in progress requires confirmation and ends it for everyone. `/end` and `/terminate` close a game you host or end CPU practice.
 
 ### Practice against the CPU
 

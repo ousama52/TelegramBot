@@ -3,11 +3,11 @@ import type { Update } from "grammy/types";
 import { logError } from "./errors.js";
 import { cpuSeat, type GameType, type TableTarget } from "./game.js";
 import type { GameStore } from "./game-store.js";
-import { createGroupGame, newGroupGame, runGameCommand } from "./group-commands.js";
+import { confirmGroupExit, createGroupGame, newGroupGame, runGameCommand } from "./group-commands.js";
 import { answerHand, selectedResult } from "./inline.js";
 import { updateLobby, type LobbyAction } from "./lobby.js";
 import {
-  currentStatus, lobbyReplies, practiceChoicesKeyboard, practiceMenuKeyboard,
+  currentStatus, groupExitPrompt, lobbyReplies, practiceChoicesKeyboard, practiceMenuKeyboard,
   resumePracticeKeyboard, strings,
 } from "./render.js";
 import type { StickerCatalog } from "./stickers.js";
@@ -58,6 +58,9 @@ export function configureBot(bot: Bot, username: string, store: GameStore, stick
     practiceCallback(ctx, store, ctx.match[1] as "menu" | GameType),
   );
   bot.callbackQuery(/^group:(big2|dominoes)$/, (ctx) => createGroupGame(ctx, store, ctx.match[1] as GameType));
+  bot.callbackQuery(/^exit:(leave|forfeit):([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/, (ctx) =>
+    confirmGroupExit(ctx, store, ctx.match[1] as "leave" | "forfeit", ctx.match[2]),
+  );
   bot.command("new", newGroupGame);
   bot.command("join", (ctx) => runGameCommand(ctx, store, "join"));
   bot.command("leave", (ctx) => runGameCommand(ctx, store, "leave"));
@@ -96,7 +99,9 @@ async function practiceCallback(ctx: Context, store: GameStore, choice: "menu" |
     if (choice === "menu") {
       const game = await store.active(user.id);
       if (game && cpuSeat(game.players) === -1) {
-        await ctx.answerCallbackQuery({ text: strings.practiceBlocked, show_alert: true });
+        const { text, reply_markup } = groupExitPrompt(game);
+        await ctx.answerCallbackQuery();
+        await ctx.editMessageText(text, { reply_markup });
         return;
       }
       await ctx.answerCallbackQuery();

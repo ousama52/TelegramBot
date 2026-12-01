@@ -3,7 +3,7 @@ import { logError } from "./errors.js";
 import { cpuSeat, type GameType } from "./game.js";
 import type { GameStore } from "./game-store.js";
 import { updateLobby, type LobbyAction } from "./lobby.js";
-import { groupMenuKeyboard, lobbyReplies, strings } from "./render.js";
+import { groupExitPrompt, groupMenuKeyboard, lobbyReplies, practiceMenuKeyboard, strings } from "./render.js";
 import { refreshTable } from "./table.js";
 
 export async function newGroupGame(ctx: Context): Promise<void> {
@@ -43,15 +43,21 @@ export async function runGameCommand(
   const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
   try {
     if (chat.type === "private") {
-      if (action !== "end") return;
+      if (action !== "end" && action !== "leave") return;
       const game = await store.active(user.id);
-      if (!game || cpuSeat(game.players) === -1) {
-        await ctx.reply(strings.practiceNoGame);
+      if (!game) {
+        await ctx.reply(strings.noGameToExit, { reply_markup: practiceMenuKeyboard });
         return;
       }
-      const result = await updateLobby(store, game.target, { id: user.id, name }, "end-practice");
+      const practice = cpuSeat(game.players) !== -1;
+      if (!practice && (action === "leave" || game.hostId !== user.id)) {
+        const { text, reply_markup } = groupExitPrompt(game);
+        await ctx.reply(text, { reply_markup });
+        return;
+      }
+      const result = await updateLobby(store, { id: game.id }, { id: user.id, name }, practice ? "end-practice" : "end");
       await refreshTable(ctx.api, store, game.target);
-      await ctx.reply(lobbyReplies[result]);
+      await ctx.reply(lobbyReplies[result], { reply_markup: practiceMenuKeyboard });
       return;
     }
     if (chat.type !== "group" && chat.type !== "supergroup") return;
@@ -67,5 +73,27 @@ export async function runGameCommand(
   } catch (error) {
     logError("Run Telegram game command", error);
     await ctx.reply(strings.unavailable);
+  }
+}
+
+export async function confirmGroupExit(
+  ctx: Context, store: GameStore, action: "leave" | "forfeit", id: string,
+): Promise<void> {
+  const user = ctx.from;
+  if (ctx.chat?.type !== "private" || !user) {
+    await ctx.answerCallbackQuery({ text: strings.unavailable });
+    return;
+  }
+  const name = [user.first_name, user.last_name].filter(Boolean).join(" ");
+  try {
+    const result = await updateLobby(store, { id }, { id: user.id, name }, action);
+    await ctx.answerCallbackQuery();
+    await Promise.all([
+      refreshTable(ctx.api, store, { id }),
+      ctx.editMessageText(lobbyReplies[result], { reply_markup: practiceMenuKeyboard }),
+    ]);
+  } catch (error) {
+    logError("Leave group game from private chat", error);
+    await ctx.answerCallbackQuery({ text: strings.unavailable }).catch(() => {});
   }
 }

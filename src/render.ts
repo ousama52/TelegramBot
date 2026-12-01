@@ -17,8 +17,9 @@ export const groupCommands: BotCommand[] = [
 ];
 export const privateCommands: BotCommand[] = [
   { command: "start", description: "Open the CPU practice menu" },
-  { command: "end", description: "End CPU practice" },
-  { command: "terminate", description: "End CPU practice" },
+  { command: "leave", description: "Leave your current game" },
+  { command: "end", description: "End the game you host or your CPU practice" },
+  { command: "terminate", description: "End the game you host or your CPU practice" },
 ];
 export const groupMenuKeyboard: InlineKeyboardMarkup = {
   inline_keyboard: [[
@@ -79,12 +80,12 @@ export const strings = {
     `Play Big 2 and Dominoes with 2 to 4 players. Type @${username} in a group to start or join.`,
   practiceHelp: "Tap Play CPU to practice Big 2 or Dominoes on your own.",
   practiceChoose: "Choose a game to play against the CPU.",
-  practiceBlocked: "You’re in a group game. Leave its lobby or finish the game before starting CPU practice.",
+  practiceBlocked: "You’re already in a group game. Use /leave here before starting CPU practice.",
   practiceResume: "You already have a practice game. Open Show cards to keep playing, or use End practice on its table.",
   groupChoose: "Choose a game to open a lobby.",
   groupOccupied: "A game is already open in this group. Use /join to enter its lobby.",
   groupNoGame: "Use /new to open a lobby. For a game opened inline, use the buttons on its table.",
-  practiceNoGame: "There’s no CPU practice to end. Use /start to open the practice menu.",
+  noGameToExit: "You don’t have an active game. Use /start to open the practice menu.",
   waitingFor: (name: string) => `Not your turn. Waiting for ${name}.`,
   yourTurn: "It’s your turn. Open Show cards on your game table.",
   newGameTitle: (type: GameType, mode: GameMode) => mode === "cpu" ? practiceTitle(type) : `New ${titles[type]}`,
@@ -92,6 +93,21 @@ export const strings = {
     ? `${practiceTitle(type)}\nStarting practice…`
     : `${titles[type]}\nOpening the lobby…`,
 } as const;
+
+export function groupExitPrompt(game: Game): { text: string; reply_markup: InlineKeyboardMarkup } {
+  const playing = game.status === "playing";
+  return {
+    text: playing
+      ? "You’re in a group match. Leaving now will end the match for everyone."
+      : "You’re in a group lobby. Leave it to start another game or practice against the CPU.",
+    reply_markup: {
+      inline_keyboard: [[{
+        text: playing ? "Leave and end match" : "Leave lobby",
+        callback_data: `exit:${playing ? "forfeit" : "leave"}:${game.id}`,
+      }]],
+    },
+  };
+}
 
 export const lobbyReplies: Record<LobbyReply, string> = {
   joined: "You joined the game.",
