@@ -1,15 +1,18 @@
 import { saveState, type GameStore } from "./game-store.js";
-import { cpuSeat, type GameMode, type GameState, type GameType } from "./game.js";
+import { cpuSeat, type Game, type GameMode, type GameState, type GameType } from "./game.js";
 import { applyBig2, type Big2Move } from "./games/big2/index.js";
 import { DECK } from "./games/big2/cards.js";
 import { applyDominoes, type DominoMove, type Side } from "./games/dominoes/index.js";
-import { playCpuTurn } from "./games/cpu.js";
+import { resolveCpuTurn } from "./games/cpu.js";
 
 type Choice =
   | { type: "big2"; move: Big2Move }
   | { type: "dominoes"; move: DominoMove };
 type Address = { id: string; version: number };
 type SelectedMove = Choice & Address;
+export type MoveResult =
+  | { kind: "stale" | "duplicate" }
+  | { kind: "played"; game: Game; steps: GameState[] };
 
 const sideCode: Record<Side, string> = { first: "f", left: "l", right: "r" };
 const sideForCode = { f: "first", l: "left", r: "right" } as const;
@@ -69,10 +72,10 @@ export function decodeNewGame(id: string): { type: GameType; mode: GameMode } | 
 
 export async function playMove(
   store: GameStore, userId: number, selected: SelectedMove, inlineMessageId?: string,
-): Promise<boolean> {
-  if (userId <= 0) return false;
+): Promise<MoveResult> {
+  if (userId <= 0) return { kind: "stale" };
   return store.locked({ id: selected.id }, async (game, client) => {
-    if (!game || game.type !== selected.type) return false;
+    if (!game || game.type !== selected.type) return { kind: "stale" };
     const selection = [game.id, selected.version, userId, inlineMessageId];
     if (inlineMessageId && selected.version < game.version) {
       const accepted = await client.query(
@@ -80,23 +83,28 @@ export async function playMove(
          WHERE game_id = $1 AND version = $2 AND user_id = $3 AND inline_message_id = $4`,
         selection,
       );
-      return Boolean(accepted.rowCount);
+      return { kind: accepted.rowCount ? "duplicate" : "stale" };
     }
-    if (game.status !== "playing" || !game.state || game.version !== selected.version) return false;
+    if (game.status !== "playing" || !game.state || game.version !== selected.version) return { kind: "stale" };
     const seat = game.players.findIndex((player) => player.id === userId);
-    if (seat === -1 || game.state.turn !== seat) return false;
+    if (seat === -1 || game.state.turn !== seat) return { kind: "stale" };
 
     let next: GameState | null = null;
     if (game.state.type === "big2" && selected.type === "big2") next = applyBig2(game.state, seat, selected.move);
     if (game.state.type === "dominoes" && selected.type === "dominoes") next = applyDominoes(game.state, seat, selected.move);
-    if (!next) return false;
-    await saveState(client, game.id, playCpuTurn(next, cpuSeat(game.players)));
+    if (!next) return { kind: "stale" };
+    const resolved = resolveCpuTurn(next, cpuSeat(game.players));
+    await saveState(client, game.id, resolved.state);
     if (inlineMessageId) {
       await client.query(
         "INSERT INTO accepted_inline_moves (game_id, version, user_id, inline_message_id) VALUES ($1, $2, $3, $4)",
         selection,
       );
     }
-    return true;
+    return {
+      kind: "played",
+      game: { ...game, state: resolved.state, status: resolved.state.outcome ? "finished" : "playing" },
+      steps: [next, ...resolved.steps],
+    };
   });
 }

@@ -35,6 +35,8 @@ Open the bot in Telegram, send `/start`, tap **Play CPU**, and choose **Big 2 vs
 
 Use **Show cards** to play. The CPU takes its turns automatically using the same rules, choosing the strongest legal Big 2 play or a matching domino with the highest pip total. If it cannot place a tile, it draws or passes as the rules allow. Tap **End practice** to leave early and free your seat for another game.
 
+In private practice, the bot posts a turn summary below your move with the CPU’s actions and a fresh **Show cards** button. In Dominoes it shows the chain and both open ends, including the orientation of each placed tile.
+
 ## Tech stack
 
 - Node.js 20+ with TypeScript

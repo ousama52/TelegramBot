@@ -3,7 +3,7 @@ import type { PoolClient } from "@neondatabase/serverless";
 import type { Database } from "./db.js";
 import { CPU_PLAYER_ID, dealGame } from "./game.js";
 import type { Game, GameMode, GameReference, GameState, GameStatus, GameType, Player, TableTarget } from "./game.js";
-import { playCpuTurn } from "./games/cpu.js";
+import { resolveCpuTurn } from "./games/cpu.js";
 
 type PlayerRow = { user_id: string; display_name: string; seat: number };
 type GameRow = {
@@ -152,7 +152,7 @@ export class GameStore {
       if (mode === "cpu") {
         const seat = 1;
         await insertPlayer(client, id, { id: CPU_PLAYER_ID, name: "" }, seat);
-        await saveState(client, id, playCpuTurn(dealGame(type, 2), seat));
+        await saveState(client, id, resolveCpuTurn(dealGame(type, 2), seat).state);
       }
       return "ready";
     });

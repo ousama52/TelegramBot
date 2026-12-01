@@ -1,5 +1,5 @@
 import type { BotCommand, InlineKeyboardMarkup, InlineQueryResultsButton } from "grammy/types";
-import { CPU_PLAYER_ID, cpuSeat, MAX_PLAYERS, type Game, type GameMode, type GameType, type Player } from "./game.js";
+import { CPU_PLAYER_ID, cpuSeat, MAX_PLAYERS, type Game, type GameMode, type GameState, type GameType, type Player } from "./game.js";
 import { cardKey, type Card } from "./games/big2/cards.js";
 import type { Score } from "./games/big2/hands.js";
 import { ends, tileKey, type Side } from "./games/dominoes/index.js";
@@ -159,8 +159,7 @@ function outcomeLine(game: Game): string {
   return outcome.winner === null ? "Draw. The lowest pip total was tied." : `Winner: ${playerAt(game, outcome.winner)}`;
 }
 
-function lastAction(game: Game): string {
-  const state = game.state;
+export function moveLine(game: Game, state = game.state): string {
   if (!state?.action) return "";
   const { player, kind } = state.action;
   const name = playerAt(game, player);
@@ -170,7 +169,13 @@ function lastAction(game: Game): string {
     return `${name} drew ${count} ${count === 1 ? "tile" : "tiles"}.`;
   }
   if (state.type === "dominoes" && state.action.kind === "place") {
-    return `${name} placed ${tileTitle(tileKey(state.action.tile), state.action.side)}.`;
+    const { side } = state.action;
+    const tile = side === "right" ? state.chain[state.chain.length - 1] : state.chain[0];
+    const placement = side === "first" ? "to open the chain" : `on the ${side}`;
+    return `${name} placed [${tile[0]}|${tile[1]}] ${placement}.`;
+  }
+  if (state.type === "big2" && state.lastPlay) {
+    return `${name} played ${cardLabels(state.lastPlay.cards)}.`;
   }
   return "";
 }
@@ -209,10 +214,23 @@ export function table(game: Game): { text: string; keyboard: InlineKeyboardMarku
     return `${playerAt(game, seat)}: ${hand.length} ${unit}`;
   });
   const status = outcomeLine(game) || `Turn: ${playerAt(game, state.turn)}`;
-  const summary = [title, status, ...gameDetails(game), lastAction(game)].filter(Boolean);
+  const summary = [title, status, ...gameDetails(game), state.type === "dominoes" || state.action?.kind === "pass" ? moveLine(game) : ""].filter(Boolean);
   return {
     text: [...summary, "", ...counts].join("\n"),
     keyboard: game.status === "playing" ? (practice ? practiceKeyboard : multiplayerKeyboard) : noKeyboard,
+  };
+}
+
+export function practiceTurn(game: Game, steps: readonly GameState[]): { text: string; keyboard: InlineKeyboardMarkup } {
+  const state = game.state!;
+  const actions = steps.map((step) => moveLine(game, step));
+  const details = state.type === "dominoes" ? gameDetails(game) : gameDetails(game).slice(1);
+  const next = outcomeLine(game) || (state.action?.kind === "draw" && steps.length === 1
+    ? "Your turn continues. Open Show cards for your next move."
+    : "Your turn.");
+  return {
+    text: [...actions, "", ...details.filter(Boolean), next].join("\n"),
+    keyboard: state.outcome ? noKeyboard : handKeyboard,
   };
 }
 

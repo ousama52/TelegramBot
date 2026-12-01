@@ -11,12 +11,14 @@ function play(state: GameState, seat: number): GameState | null {
   return move ? applyDominoes(state, seat, move) : null;
 }
 
-export function playCpuTurn(state: GameState, seat: number): GameState {
+export function resolveCpuTurn(state: GameState, seat: number): { state: GameState; steps: GameState[] } {
   let current = state;
+  const steps: GameState[] = [];
   while (!current.outcome && current.turn === seat) {
     const next = play(current, seat);
     if (!next) throw new Error("The CPU has no legal action on its turn.");
     current = next;
+    steps.push(next);
   }
-  return current;
+  return { state: current, steps };
 }

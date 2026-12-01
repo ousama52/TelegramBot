@@ -3,8 +3,8 @@ import { logError } from "./errors.js";
 import { cpuSeat } from "./game.js";
 import type { GameStore } from "./game-store.js";
 import { handResults, newGameResults, type InlineAnswer } from "./inline-results.js";
-import { decodeMove, decodeNewGame, playMove } from "./move.js";
-import { cpuQuery, currentStatus, inlineNotice, strings } from "./render.js";
+import { decodeMove, decodeNewGame, playMove, type MoveResult } from "./move.js";
+import { cpuQuery, currentStatus, inlineNotice, moveLine, practiceTurn, strings } from "./render.js";
 import type { StickerCatalog } from "./stickers.js";
 import { editInlineNotice, editStickerReceipt, refreshTable } from "./table.js";
 
@@ -63,8 +63,10 @@ export async function selectedResult(ctx: Context, store: GameStore): Promise<vo
   const move = decodeMove(sticker ? result_id.slice(2) : result_id);
   if (!move) return;
   let receipt: string;
+  let result: MoveResult | undefined;
   try {
-    receipt = await playMove(store, from.id, move, inline_message_id) ? strings.moveAccepted : strings.moveStale;
+    result = await playMove(store, from.id, move, inline_message_id);
+    receipt = result.kind === "stale" ? strings.moveStale : strings.moveAccepted;
   } catch (error) {
     logError("Play move", error);
     receipt = strings.unavailable;
@@ -73,7 +75,17 @@ export async function selectedResult(ctx: Context, store: GameStore): Promise<vo
   if (inline_message_id) {
     await (sticker
       ? editStickerReceipt(ctx.api, inline_message_id, receipt)
-      : editInlineNotice(ctx.api, inline_message_id, receipt));
+      : result?.kind === "duplicate" ? Promise.resolve()
+      : editInlineNotice(ctx.api, inline_message_id, result?.kind === "played"
+        ? moveLine(result.game, result.steps[0]) || receipt : receipt));
   }
   await table;
+  if (result?.kind === "played" && cpuSeat(result.game.players) !== -1 && "chatId" in result.game.target) {
+    const { text, keyboard } = practiceTurn(result.game, result.steps);
+    try {
+      await ctx.api.sendMessage(result.game.target.chatId, text, { reply_markup: keyboard });
+    } catch (error) {
+      logError("Post CPU turn summary", error);
+    }
+  }
 }
