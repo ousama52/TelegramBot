@@ -1,8 +1,8 @@
 import type { BotCommand, InlineKeyboardMarkup, InlineQueryResultsButton } from "grammy/types";
+import { combinationQuery } from "./combination-picker.js";
 import { CPU_PLAYER_ID, cpuSeat, MAX_PLAYERS, type Game, type GameMode, type GameState, type GameType, type Player } from "./game.js";
 import { cardKey, type Card } from "./games/big2/cards.js";
-import type { Score } from "./games/big2/hands.js";
-import { ends, tileKey, type Side } from "./games/dominoes/index.js";
+import { ends } from "./games/dominoes/index.js";
 import type { LobbyReply } from "./lobby.js";
 
 export const handQuery = "hand";
@@ -47,20 +47,23 @@ export const receiptKeyboard: InlineKeyboardMarkup = {
   inline_keyboard: [[{ text: "Move status", callback_data: "move:receipt" }]],
 };
 const showHandButton = { text: "Show cards", switch_inline_query_current_chat: handQuery };
+const combinationsButton = { text: "Build Big 2 hand", switch_inline_query_current_chat: combinationQuery };
 const endGameButton = { text: "End game", callback_data: "lobby:end" };
 const endPracticeButton = { text: "End practice", callback_data: "lobby:end-practice" };
 const handKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[showHandButton]] };
 const multiplayerKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[showHandButton, endGameButton]] };
-export const resumePracticeKeyboard = handKeyboard;
 const practiceKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[showHandButton, endPracticeButton]] };
+
+function addCombinationButton(keyboard: InlineKeyboardMarkup, type: GameType): InlineKeyboardMarkup {
+  return type === "big2" ? { inline_keyboard: [...keyboard.inline_keyboard, [combinationsButton]] } : keyboard;
+}
+export const resumePracticeKeyboard = (type: GameType) => addCombinationButton(handKeyboard, type);
 export const practiceStartKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[endPracticeButton]] };
 export const noKeyboard: InlineKeyboardMarkup = { inline_keyboard: [] };
 
 const titles: Record<GameType, string> = { big2: "Big 2", dominoes: "Dominoes" };
 const practiceTitle = (type: GameType) => `${titles[type]} vs CPU`;
 const suits: Record<string, string> = { D: "♦", C: "♣", H: "♥", S: "♠" };
-const fiveCardNames = ["", "Straight", "Flush", "Full house", "Four of a kind", "Straight flush"];
-const sides: Record<Side, string> = { first: "Start chain", left: "Left end", right: "Right end" };
 
 export const strings = {
   chatOnly: "Open the bot in a group or private chat to play.",
@@ -76,6 +79,13 @@ export const strings = {
   moveStale: "This move expired. Open Show cards again to see the current choices.",
   pass: "Pass",
   draw: "Draw",
+  playHand: "Play hand",
+  placementLabel: { left: "← LEFT", right: "RIGHT →" },
+  combinationContinue: "Continue choosing cards",
+  combinationPrompt: "Choose cards for a Big 2 combination.",
+  combinationEmpty: "No legal combination is available.",
+  combinationExpired: "This selection expired. Open Build Big 2 hand again.",
+  combinationSelection: (cards: string) => `Selected: ${cards}`,
   showHelp: (username: string) =>
     `Play Big 2 and Dominoes with 2 to 4 players. Type @${username} in a group to start or join.`,
   practiceHelp: "Tap Play CPU to practice Big 2 or Dominoes on your own.",
@@ -140,13 +150,6 @@ export function cardLabels(cards: readonly Card[]): string {
     return (rank === "T" ? "10" : rank) + suits[suit];
   }).join(" ");
 }
-
-export function handTitle(score: Score, cards: readonly Card[]): string {
-  const name = score.size === 5 ? fiveCardNames[score.category] : score.size === 3 ? "Triple" : "Pair";
-  return `${name} · ${cardLabels(cards)}`;
-}
-
-export const tileTitle = (key: string, side: Side) => `${key.replace("-", " | ")} · ${sides[side]}`;
 
 function lobbyText(game: Game): string {
   const names = game.players.map((player) => player.id === game.hostId ? `${nameOf(player)} (host)` : nameOf(player));
@@ -213,7 +216,7 @@ export function table(game: Game): { text: string; keyboard: InlineKeyboardMarku
   const summary = [title, status, ...gameDetails(game), state.type === "dominoes" || state.action?.kind === "pass" ? moveLine(game) : ""].filter(Boolean);
   return {
     text: [...summary, "", handCounts(game)].join("\n"),
-    keyboard: game.status === "playing" ? (practice ? practiceKeyboard : multiplayerKeyboard) : noKeyboard,
+    keyboard: game.status === "playing" ? addCombinationButton(practice ? practiceKeyboard : multiplayerKeyboard, game.type) : noKeyboard,
   };
 }
 
@@ -233,7 +236,7 @@ export function practiceTurn(game: Game, steps: readonly GameState[]): { text: s
     : "Your turn.");
   return {
     text: [...actions, "", ...details.filter(Boolean), next].join("\n"),
-    keyboard: state.outcome ? noKeyboard : handKeyboard,
+    keyboard: state.outcome ? noKeyboard : addCombinationButton(handKeyboard, game.type),
   };
 }
 

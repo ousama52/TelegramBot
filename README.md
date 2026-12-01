@@ -24,7 +24,7 @@ Full rules are in `AGENTS.md`.
 3. The selection posts a lobby message with **Join**, **Start** and **Leave** buttons. The player who opened the lobby is the host and has already joined.
 4. The host presses **Start** once at least 2 players have joined.
 5. The lobby becomes the table, with the current turn, last play or domino chain, hand counts, and a **Show cards** button.
-6. Press **Show cards** to see your whole hand. Tap a playable card or tile to play it. Tapping an item you cannot play by itself only posts how many cards or tiles each player has. Big 2 combinations list their cards, and tiles with two legal placements list the left and right ends.
+6. Press **Show cards** to see your whole hand as a sticker grid. Tap a playable card or tile to play it. Tapping an item you cannot play by itself only posts how many cards or tiles each player has. If a tile fits both ends, its two stickers are marked **Left** and **Right**. In Big 2, use **Build Big 2 hand** to select a combination one card at a time, then tap the **Play hand** sticker.
 7. The table announces the winner or a blocked-game draw.
 
 Type `/` in a group to open Telegram’s command menu. For games opened with `/new`, use `/join` and `/leave` while the lobby is open. The host can use `/start` to start and `/end` or `/terminate` to close the game. Games opened through inline mode use their table buttons because Telegram does not give inline results a group chat ID. In the bot’s private chat, `/leave` lets you leave your current game, including games opened inline. Leaving a group match in progress requires confirmation and ends it for everyone. `/end` and `/terminate` close a game you host or end CPU practice.
@@ -134,6 +134,7 @@ Never commit `.env`. It is listed in `.gitignore`.
 npm ci
 npm run db:migrate         # create tables in Neon
 npm run stickers:upload    # upload missing stickers and record file IDs
+npm run stickers:picker    # create the Draw, Pass, Play hand and directional sticker packs
 npm run commands:set       # register the Telegram slash menus
 npm run dev                # local long polling (no webhook set)
 ```
@@ -144,7 +145,7 @@ Use **two Telegram accounts** in a group. Start each game through inline mode, j
 
 ### 4. Deploy to Vercel
 
-1. Run the Neon migration and sticker upload against the database the deployment will use.
+1. Run the Neon migration and both sticker upload commands for the bot and database the deployment will use.
 2. Run `vercel link` to select the project. In its **Production** environment, set `BOT_USERNAME` and add `BOT_TOKEN`, `DATABASE_URL` and `WEBHOOK_SECRET` as sensitive variables. Use a randomly generated secret, such as 32 bytes encoded as hex, and put the same value in your local `.env`.
 3. Run `vercel deploy --prod`. Set `WEBHOOK_URL` in your local `.env` to the production domain plus `/api/webhook`. The endpoint must be reachable by Telegram over public HTTPS.
 4. Stop any local polling process, then run `npm run webhook:set`. The script checks that Telegram has registered the URL and all four update types.
@@ -162,6 +163,7 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 | `npm run db:migrate` | Create or update database tables |
 | `npm run stickers:build` | Phase 1 source command for generating draft WebP stickers before approval |
 | `npm run stickers:upload` | Create sticker packs and save sticker file_ids |
+| `npm run stickers:picker` | Create the separate sticker packs used for picker controls and placement |
 | `npm run commands:set` | Register slash commands for groups and private chats |
 | `npm run webhook:set` | Register the production endpoint, secret and update types |
 | `npm run webhook:delete` | Remove the webhook and preserve pending updates |
@@ -169,9 +171,9 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 
 ## Known Telegram limits to keep in mind
 
-- An inline answer holds at most 50 results per page. Big 2 shows the whole hand on the first page and lists larger combinations first when leading.
+- Telegram lays out the hand as a sticker grid because the picker contains only cached stickers. Big 2 combinations have a separate picker. In an older game, type `@yourbot combo` if the table predates the **Build Big 2 hand** button.
 - The bot only learns which result was chosen if inline feedback is set to 100%.
-- Telegram cached-sticker results have no title field. The bot uses labeled articles for Big 2 combinations and for tiles with two legal placements. When it is another player’s turn, hand selections only post counts.
+- When it is another player’s turn, hand selections only post counts. In Dominoes, **Draw** appears when no tile fits and the boneyard has tiles. After drawing, the picker offers the new playable tile, or **Pass** if the boneyard is empty and nothing fits. Big 2 uses **Pass** and has no draw pile.
 - Selecting a sticker posts it in the chat. Other moves post a text receipt. Telegram sends these before notifying the bot, so an expired sticker selection can still appear in the chat with a **Move not applied** button. A database transaction checks the player's seat, turn, game version and rules before the table records the accepted play.
 - Inline queries and chosen-result updates do not provide the group ID. The bot scopes moves to the player's active game. The original table is updated even if a player opens inline mode in another group.
 

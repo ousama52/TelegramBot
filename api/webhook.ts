@@ -21,7 +21,7 @@ async function initializeBot(): Promise<Bot> {
     database = new Database(requireSetting("DATABASE_URL"));
     attachDatabasePool(database.pool);
   }
-  const stickers = await loadStickers(database, username);
+  const stickers = await loadStickers(database, username, bot.api);
   configureBot(bot, username, new GameStore(database), stickers);
   return bot;
 }

@@ -109,7 +109,7 @@ async function practiceCallback(
       }
       await ctx.answerCallbackQuery();
       await ctx.editMessageText(game ? strings.practiceResume : strings.practiceChoose, {
-        reply_markup: game ? resumePracticeKeyboard : practiceChoicesKeyboard,
+        reply_markup: game ? resumePracticeKeyboard(game.type) : practiceChoicesKeyboard,
       });
       return;
     }

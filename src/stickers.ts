@@ -1,11 +1,13 @@
+import type { Api } from "grammy";
 import type { Database } from "./db.js";
 import { SetupError } from "./errors.js";
 import type { GameType } from "./game.js";
 import { cardKey, DECK } from "./games/big2/cards.js";
 import { tileKey, TILES } from "./games/dominoes/index.js";
+import { loadPickerStickers } from "./picker-stickers.js";
 
 export type StickerPack = { directory: string; name: string; title: string; keys: string[] };
-export type StickerCatalog = Record<GameType, ReadonlyMap<string, string>>;
+export type StickerCatalog = Record<GameType, ReadonlyMap<string, string>> & Awaited<ReturnType<typeof loadPickerStickers>>;
 
 export function stickerPacks(username: string): Record<GameType, StickerPack> {
   const suffix = `_by_${username.toLowerCase()}`;
@@ -15,7 +17,7 @@ export function stickerPacks(username: string): Record<GameType, StickerPack> {
   };
 }
 
-export async function loadStickers(db: Database, username: string): Promise<StickerCatalog> {
+export async function loadStickers(db: Database, username: string, api: Api): Promise<StickerCatalog> {
   const packs = stickerPacks(username);
   const result = await db.pool.query<{ set_name: string; key: string; file_id: string }>(
     "SELECT set_name, key, file_id FROM stickers WHERE set_name = ANY($1::text[])",
@@ -31,5 +33,5 @@ export async function loadStickers(db: Database, username: string): Promise<Stic
       throw new SetupError(`Sticker pack ${pack.name} is incomplete. Run npm run stickers:upload.`);
     }
   }
-  return catalog;
+  return { ...catalog, ...await loadPickerStickers(api, username) };
 }

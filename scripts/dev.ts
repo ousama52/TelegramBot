@@ -26,7 +26,7 @@ async function poll(): Promise<void> {
     if (bot.isRunning()) void bot.stop().catch((error) => logError("Stop polling", error));
   };
   try {
-    configureBot(bot, username, new GameStore(db), await loadStickers(db, username));
+    configureBot(bot, username, new GameStore(db), await loadStickers(db, username, bot.api));
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
     await bot.start({

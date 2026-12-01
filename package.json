@@ -12,6 +12,7 @@
     "dev": "npm run build --silent && node dist/scripts/dev.js",
     "stickers:build": "tsc --target ES2022 --module NodeNext --strict --rootDir scripts --outDir .sticker-build scripts/build-stickers.ts && node .sticker-build/build-stickers.js",
     "stickers:upload": "npm run build --silent && node dist/scripts/upload-stickers.js",
+    "stickers:picker": "npm run build --silent && node dist/scripts/upload-picker-stickers.js",
     "webhook:set": "npm run build --silent && node dist/scripts/set-webhook.js",
     "webhook:delete": "npm run build --silent && node dist/scripts/delete-webhook.js"
   },
