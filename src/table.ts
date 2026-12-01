@@ -3,7 +3,7 @@ import { GrammyError, type Api } from "grammy";
 import { logError } from "./errors.js";
 import type { GameReference } from "./game.js";
 import type { GameStore } from "./game-store.js";
-import { noKeyboard, table } from "./render.js";
+import { noKeyboard, strings, table } from "./render.js";
 
 async function edit(where: string, operation: (signal: AbortSignal) => Promise<unknown>): Promise<void> {
   const controller = new AbortController();
@@ -20,6 +20,15 @@ async function edit(where: string, operation: (signal: AbortSignal) => Promise<u
 export async function editInlineNotice(api: Api, inlineMessageId: string, text: string): Promise<void> {
   await edit("Edit inline notice", (signal) =>
     api.editMessageTextInline(inlineMessageId, text, { reply_markup: noKeyboard }, signal),
+  );
+}
+
+export async function editStickerReceipt(api: Api, inlineMessageId: string, status: string): Promise<void> {
+  const keyboard = status === strings.moveAccepted ? noKeyboard : {
+    inline_keyboard: [[{ text: strings.moveRejected, callback_data: "move:rejected" }]],
+  };
+  await edit("Edit sticker move status", (signal) =>
+    api.editMessageReplyMarkupInline(inlineMessageId, { reply_markup: keyboard }, signal),
   );
 }
 

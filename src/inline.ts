@@ -6,7 +6,7 @@ import { handResults, newGameResults, type InlineAnswer } from "./inline-results
 import { decodeMove, decodeNewGame, playMove } from "./move.js";
 import { cpuQuery, currentStatus, inlineNotice, strings } from "./render.js";
 import type { StickerCatalog } from "./stickers.js";
-import { editInlineNotice, refreshTable } from "./table.js";
+import { editInlineNotice, editStickerReceipt, refreshTable } from "./table.js";
 
 const notice = (message: string): InlineAnswer => ({ results: [], button: inlineNotice(message) });
 
@@ -57,7 +57,8 @@ export async function selectedResult(ctx: Context, store: GameStore): Promise<vo
     return;
   }
 
-  const move = decodeMove(result_id);
+  const sticker = result_id.startsWith("s:");
+  const move = decodeMove(sticker ? result_id.slice(2) : result_id);
   if (!move) return;
   let receipt: string;
   try {
@@ -66,8 +67,11 @@ export async function selectedResult(ctx: Context, store: GameStore): Promise<vo
     logError("Play move", error);
     receipt = strings.unavailable;
   }
-  await Promise.all([
-    refreshTable(ctx.api, store, { id: move.id }),
-    inline_message_id ? editInlineNotice(ctx.api, inline_message_id, receipt) : Promise.resolve(),
-  ]);
+  const table = refreshTable(ctx.api, store, { id: move.id });
+  if (inline_message_id) {
+    await (sticker
+      ? editStickerReceipt(ctx.api, inline_message_id, receipt)
+      : editInlineNotice(ctx.api, inline_message_id, receipt));
+  }
+  await table;
 }

@@ -20,7 +20,7 @@ Full rules are in `AGENTS.md`.
 ## How a game looks to players
 
 1. Someone adds the bot to a group.
-2. A player types `@yourbot` and picks **New Big 2** or **New Dominoes**.
+2. A player types `@yourbot` or sends `/start` and taps **Choose a game**, then picks **New Big 2** or **New Dominoes**.
 3. The selection posts a lobby message with **Join**, **Start** and **Leave** buttons. The player who opened the lobby is the host and has already joined.
 4. The host presses **Start** once at least 2 players have joined.
 5. The lobby becomes the table, with the current turn, last play or domino chain, hand counts, and a **Show cards** button.
@@ -166,7 +166,7 @@ In BotFather, send `/revoke` and choose your bot. Update `BOT_TOKEN` in your loc
 - An inline answer holds at most 50 results per page. Big 2 lists larger hands first when leading and stronger hands first within a size.
 - The bot only learns which result was chosen if inline feedback is set to 100%.
 - Telegram cached-sticker results have no title field. The bot uses labeled articles for full Big 2 hands and for tiles with two legal placements. When it is another player's turn, it shows an informational button above an empty result list.
-- Telegram sends an inline selection to the chosen chat before notifying the bot. Move selections send a generic receipt. A database transaction checks the player's seat, turn, game version and rules before the table reveals the accepted play.
+- Selecting a sticker posts it in the chat. Other moves post a text receipt. Telegram sends these before notifying the bot, so an expired sticker selection can still appear in the chat with a **Move not applied** button. A database transaction checks the player's seat, turn, game version and rules before the table records the accepted play.
 - Inline queries and chosen-result updates do not provide the group ID. The bot scopes moves to the player's active game. The original table is updated even if a player opens inline mode in another group.
 
 ## Rules and lobby defaults

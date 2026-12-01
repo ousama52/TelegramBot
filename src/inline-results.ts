@@ -21,7 +21,7 @@ function moveArticle(id: string, title: string): InlineQueryResult {
 }
 
 function moveSticker(id: string, fileId: string): InlineQueryResult {
-  return { type: "sticker", id, sticker_file_id: fileId, ...moveSend };
+  return { type: "sticker", id: `s:${id}`, sticker_file_id: fileId, reply_markup: receiptKeyboard };
 }
 
 export function newGameResults(mode: GameMode): InlineQueryResult[] {

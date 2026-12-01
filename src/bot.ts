@@ -5,7 +5,7 @@ import type { TableTarget } from "./game.js";
 import type { GameStore } from "./game-store.js";
 import { answerHand, selectedResult } from "./inline.js";
 import { updateLobby, type LobbyAction } from "./lobby.js";
-import { currentStatus, lobbyReplies, practiceMenuKeyboard, strings } from "./render.js";
+import { currentStatus, groupMenuKeyboard, lobbyReplies, practiceMenuKeyboard, strings } from "./render.js";
 import type { StickerCatalog } from "./stickers.js";
 import { refreshTable } from "./table.js";
 
@@ -49,13 +49,14 @@ export function configureBot(bot: Bot, username: string, store: GameStore, stick
     lobbyCallback(ctx, store, ctx.match[1] as LobbyAction),
   );
   bot.callbackQuery("move:receipt", (ctx) => ctx.answerCallbackQuery({ text: strings.movePending }));
+  bot.callbackQuery("move:rejected", (ctx) => ctx.answerCallbackQuery({ text: strings.moveStale }));
   bot.command("start", async (ctx) => {
     if (ctx.chat.type !== "private" || ctx.match !== "status" || !ctx.from) {
       if (ctx.chat.type === "private") {
         const help = [strings.showHelp(username), strings.practiceHelp].join("\n\n");
         await ctx.reply(help, { reply_markup: practiceMenuKeyboard });
       } else {
-        await ctx.reply(strings.showHelp(username));
+        await ctx.reply(strings.showHelp(username), { reply_markup: groupMenuKeyboard });
       }
       return;
     }

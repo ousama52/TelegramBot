@@ -7,6 +7,9 @@ import type { LobbyReply } from "./lobby.js";
 
 export const handQuery = "hand";
 export const cpuQuery = "cpu";
+export const groupMenuKeyboard: InlineKeyboardMarkup = {
+  inline_keyboard: [[{ text: "Choose a game", switch_inline_query_current_chat: "" }]],
+};
 export const practiceMenuKeyboard: InlineKeyboardMarkup = {
   inline_keyboard: [[{ text: "Play CPU", switch_inline_query_current_chat: cpuQuery }]],
 };
@@ -43,6 +46,7 @@ export const strings = {
   lobbyBusy: "You’re already in a game. Leave its lobby, end practice, or finish the game before starting another.",
   movePending: "Move submitted…",
   moveAccepted: "Move played.",
+  moveRejected: "Move not applied",
   moveStale: "This move expired. Open Show cards again to see the current choices.",
   pass: "Pass",
   draw: "Draw",
