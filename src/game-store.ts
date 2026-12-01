@@ -116,14 +116,15 @@ export class GameStore {
     });
   }
 
-  async openGame(type: GameType, mode: GameMode, host: Player, inlineMessageId: string): Promise<"ready" | "busy"> {
+  async openGame(type: GameType, mode: GameMode, host: Player, target: TableTarget): Promise<"ready" | "busy"> {
     await this.active(host.id);
     return this.db.transaction(async (client) => {
       const id = randomUUID();
       const result = await client.query(
-        `INSERT INTO games (id, type, status, host_user_id, inline_message_id)
-         VALUES ($1, $2, 'lobby', $3, $4) ON CONFLICT (inline_message_id) DO NOTHING`,
-        [id, type, host.id, inlineMessageId],
+        `INSERT INTO games (id, type, status, host_user_id, inline_message_id, chat_id, message_id)
+         VALUES ($1, $2, 'lobby', $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
+        [id, type, host.id, "inlineMessageId" in target ? target.inlineMessageId : null,
+          "chatId" in target ? target.chatId : null, "messageId" in target ? target.messageId : null],
       );
       if (!result.rowCount) return "ready";
       if (!await reserveSeat(client, id, host, 0)) {

@@ -11,7 +11,13 @@ export const groupMenuKeyboard: InlineKeyboardMarkup = {
   inline_keyboard: [[{ text: "Choose a game", switch_inline_query_current_chat: "" }]],
 };
 export const practiceMenuKeyboard: InlineKeyboardMarkup = {
-  inline_keyboard: [[{ text: "Play CPU", switch_inline_query_current_chat: cpuQuery }]],
+  inline_keyboard: [[{ text: "Play CPU", callback_data: "practice:menu" }]],
+};
+export const practiceChoicesKeyboard: InlineKeyboardMarkup = {
+  inline_keyboard: [
+    [{ text: "Big 2 vs CPU", callback_data: "practice:big2" }],
+    [{ text: "Dominoes vs CPU", callback_data: "practice:dominoes" }],
+  ],
 };
 export const lobbyKeyboard: InlineKeyboardMarkup = {
   inline_keyboard: [[
@@ -26,6 +32,7 @@ export const receiptKeyboard: InlineKeyboardMarkup = {
 const showHandButton = { text: "Show cards", switch_inline_query_current_chat: handQuery };
 const endPracticeButton = { text: "End practice", callback_data: "lobby:end-practice" };
 const handKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[showHandButton]] };
+export const resumePracticeKeyboard = handKeyboard;
 const practiceKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[showHandButton, endPracticeButton]] };
 export const practiceStartKeyboard: InlineKeyboardMarkup = { inline_keyboard: [[endPracticeButton]] };
 export const noKeyboard: InlineKeyboardMarkup = { inline_keyboard: [] };
@@ -53,6 +60,9 @@ export const strings = {
   showHelp: (username: string) =>
     `Play Big 2 and Dominoes with 2 to 4 players. Type @${username} in a group to start or join.`,
   practiceHelp: "Tap Play CPU to practice Big 2 or Dominoes on your own.",
+  practiceChoose: "Choose a game to play against the CPU.",
+  practiceBlocked: "You’re in a group game. Leave its lobby or finish the game before starting CPU practice.",
+  practiceResume: "You already have a practice game. Open Show cards to keep playing, or use End practice on its table.",
   waitingFor: (name: string) => `Not your turn. Waiting for ${name}.`,
   yourTurn: "It’s your turn. Open Show cards on your game table.",
   newGameTitle: (type: GameType, mode: GameMode) => mode === "cpu" ? practiceTitle(type) : `New ${titles[type]}`,

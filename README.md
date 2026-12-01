@@ -29,7 +29,7 @@ Full rules are in `AGENTS.md`.
 
 ### Practice against the CPU
 
-Open the bot in Telegram, send `/start`, tap **Play CPU**, and choose **Big 2 vs CPU** or **Dominoes vs CPU**. You can also type `@yourbot cpu` in a group to start a solo game there. Practice starts as soon as you select a game.
+Open the bot in Telegram, send `/start`, tap **Play CPU**, and choose **Big 2 vs CPU** or **Dominoes vs CPU**. A private practice game starts directly from the menu. You can also type `@yourbot cpu` in a group to start a solo game there. If you’re already in a group game, leave its lobby or finish the game before starting practice.
 
 Use **Show cards** to play. The CPU takes its turns automatically using the same rules, choosing the strongest legal Big 2 play or a matching domino with the highest pip total. If it cannot place a tile, it draws or passes as the rules allow. Tap **End practice** to leave early and free your seat for another game.
 

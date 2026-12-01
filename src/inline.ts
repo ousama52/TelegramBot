@@ -20,7 +20,9 @@ async function availableResults(
     const practice = privateChat || query.query.trim().toLowerCase() === cpuQuery;
     return { results: newGameResults(practice ? "cpu" : "multiplayer") };
   }
-  if (privateChat && cpuSeat(game.players) === -1) return notice(strings.groupOnly);
+  if (privateChat && cpuSeat(game.players) === -1) {
+    return notice(query.query.trim().toLowerCase() === cpuQuery ? strings.practiceBlocked : strings.groupOnly);
+  }
   const seat = game.players.findIndex(({ id }) => id === query.from.id);
   if (!game.state || game.state.turn !== seat) return notice(currentStatus(game, query.from.id));
   return handResults(game, seat, stickers, query.offset);
@@ -47,7 +49,7 @@ export async function selectedResult(ctx: Context, store: GameStore): Promise<vo
   if (newGame && inline_message_id) {
     try {
       const name = [from.first_name, from.last_name].filter(Boolean).join(" ");
-      const result = await store.openGame(newGame.type, newGame.mode, { id: from.id, name }, inline_message_id);
+      const result = await store.openGame(newGame.type, newGame.mode, { id: from.id, name }, { inlineMessageId: inline_message_id });
       if (result === "busy") await editInlineNotice(ctx.api, inline_message_id, strings.lobbyBusy);
       else await refreshTable(ctx.api, store, { inlineMessageId: inline_message_id });
     } catch (error) {
