@@ -4,4 +4,6 @@
 /.sticker-build/
 /node_modules/
 /dist/
-/assets/
+/assets/art/
+/assets/sticker-contact-sheet.png
+/assets/stickers/dominoes/
