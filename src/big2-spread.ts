@@ -4,6 +4,8 @@ import { cardKey, DECK, type Card } from "./games/big2/cards.js";
 import { scoreHand } from "./games/big2/hands.js";
 
 export const combinationQuery = "combo";
+export const combinationSizes = [2, 3, 5] as const;
+export type CombinationSize = (typeof combinationSizes)[number];
 const cardWidth = 176;
 const cardHeight = 264;
 const gap = 10;

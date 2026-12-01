@@ -1,10 +1,10 @@
 import type { Context } from "grammy";
-import { combinationQuery } from "./big2-spread.js";
+import { combinationQuery, combinationSizes } from "./big2-spread.js";
 import { postCpuPlays } from "./cpu-plays.js";
 import { logError } from "./errors.js";
 import { cpuSeat } from "./game.js";
 import type { GameStore } from "./game-store.js";
-import { combinationResults, handResults, newGameResults, type InlineAnswer } from "./inline-results.js";
+import { combinationMenu, combinationResults, handResults, newGameResults, type InlineAnswer } from "./inline-results.js";
 import { decodeMove, decodeNewGame, playMove, type MoveResult } from "./move.js";
 import { cpuQuery, currentStatus, inlineNotice, moveLine, practiceTurn, strings } from "./render.js";
 import type { StickerCatalog } from "./stickers.js";
@@ -28,8 +28,10 @@ async function availableResults(
   const seat = game.players.findIndex(({ id }) => id === query.from.id);
   if (!game.state || seat === -1) return notice(currentStatus(game, query.from.id));
   const text = query.query.trim();
-  if (game.type === "big2" && (text === combinationQuery || text.startsWith(`${combinationQuery}:`))) {
-    return combinationResults(game, seat, query.offset);
+  if (game.type === "big2") {
+    const size = combinationSizes.find((count) => text === `${combinationQuery} ${count}`);
+    if (size) return combinationResults(game, seat, size, query.offset);
+    if (text === combinationQuery || text.startsWith(`${combinationQuery}:`)) return combinationMenu(game, seat);
   }
   return handResults(game, seat, stickers);
 }

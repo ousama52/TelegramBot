@@ -1,11 +1,11 @@
 import type { InlineQueryResult, InlineQueryResultsButton } from "grammy/types";
-import { spreadSize, spreadUrl } from "./big2-spread.js";
+import { combinationSizes, spreadSize, spreadUrl, type CombinationSize } from "./big2-spread.js";
 import type { Game, GameMode, GameType } from "./game.js";
 import { cardKey } from "./games/big2/cards.js";
 import { canPass, legalBig2Plays } from "./games/big2/index.js";
 import { legalDominoMoves, tileKey } from "./games/dominoes/index.js";
 import { encodeMove, newGameId } from "./move.js";
-import { combinationTitle, handCounts, inlineNotice, lobbyKeyboard, practiceStartKeyboard, receiptKeyboard, strings } from "./render.js";
+import { combinationSizeButton, combinationTitle, handCounts, inlineNotice, lobbyKeyboard, practiceStartKeyboard, receiptKeyboard, strings } from "./render.js";
 import type { StickerCatalog } from "./stickers.js";
 
 export type InlineAnswer = {
@@ -86,14 +86,29 @@ export function handResults(game: Game, seat: number, stickers: StickerCatalog):
   return game.type === "big2" ? big2Results(game, seat, stickers) : dominoResults(game, seat, stickers);
 }
 
-export function combinationResults(game: Game, seat: number, offset: string): InlineAnswer {
+export function combinationMenu(game: Game, seat: number): InlineAnswer {
   const state = game.state;
   if (state?.type !== "big2") return { results: [] };
-  const hands = legalBig2Plays(state, seat).filter(({ cards }) => cards.length > 1);
-  if (!hands.length) return { results: [], button: inlineNotice(strings.combinationEmpty) };
+  const hands = legalBig2Plays(state, seat);
+  return { results: combinationSizes.map((size) => {
+    const button = combinationSizeButton(size);
+    return {
+      type: "article", id: `size:${size}`, title: button.text,
+      description: strings.combinationCount(hands.filter(({ cards }) => cards.length === size).length),
+      input_message_content: { message_text: strings.combinationPrompt },
+      reply_markup: { inline_keyboard: [[button]] },
+    };
+  }) };
+}
 
-  const version = game.version.toString(36);
-  const page = /^([a-z0-9]+):(\d{1,4})$/.exec(offset);
+export function combinationResults(game: Game, seat: number, size: CombinationSize, offset: string): InlineAnswer {
+  const state = game.state;
+  if (state?.type !== "big2") return { results: [] };
+  const hands = legalBig2Plays(state, seat).filter(({ cards }) => cards.length === size);
+  if (!hands.length) return { results: [], button: inlineNotice(strings.combinationEmpty(size)) };
+
+  const version = `${game.version.toString(36)}:${size}`;
+  const page = /^([a-z0-9]+:[235]):(\d{1,4})$/.exec(offset);
   const index = Number(page?.[2]);
   const start = page?.[1] === version && index < hands.length ? index : 0;
   const next = start + 50;
